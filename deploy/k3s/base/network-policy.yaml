@@ -68,3 +68,22 @@ spec:
               app.kubernetes.io/name: traefik
       ports:
         - port: 8501
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: site-solo-traefik
+spec:
+  podSelector:
+    matchLabels: {app: lima-rent-site}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8080

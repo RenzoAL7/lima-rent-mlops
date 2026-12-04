@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   revisar:
-    name: Dashboard, API y pipeline
+    name: Sitio, panel, API y pipeline
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -35,7 +35,9 @@ jobs:
           falla() { problemas="${problemas}- $1"$'\n'; }
           codigo() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1"; }
 
-          [ "$(codigo "$SITE/")" = 200 ] || falla "El dashboard no responde 200."
+          [ "$(codigo "$SITE/")" = 200 ] || falla "El sitio público no responde 200."
+          [ "$(codigo "$SITE/mlops/_stcore/health")" = 200 ] || falla "El panel MLOps no responde en /mlops."
+          [ "$(codigo "$SITE/api/sitio")" = 200 ] || falla "El sitio no tiene datos publicados (/api/sitio). Corre \`lima-rent publish\`."
           [ "$(codigo "$SITE/api/health")" = 200 ] || falla "La API no responde en /api/health."
           [ "$(codigo "$SITE/api/ready")" = 200 ] || falla "La API no tiene un modelo champion cargado (/api/ready)."
 

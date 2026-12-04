@@ -3,10 +3,10 @@
 # lectura, /tmp en memoria, sin capabilities y con el límite de memoria de su manifiesto.
 # La usa el workflow Imagenes antes de publicar; también sirve en el Mac:
 #   docker build -f docker/api.Dockerfile -t prueba:api . && scripts/probar-imagen.sh api prueba:api
-# Uso: scripts/probar-imagen.sh <api|dashboard|pipeline|mlflow> <imagen>
+# Uso: scripts/probar-imagen.sh <api|dashboard|pipeline|mlflow|site> <imagen>
 set -euo pipefail
 
-NOMBRE="${1:?uso: probar-imagen.sh <api|dashboard|pipeline|mlflow> <imagen>}"
+NOMBRE="${1:?uso: probar-imagen.sh <api|dashboard|pipeline|mlflow|site> <imagen>}"
 IMAGEN="${2:?falta la imagen, por ejemplo check:api}"
 CONTENEDOR="prueba-lima-rent-$NOMBRE"
 
@@ -15,6 +15,7 @@ case "$NOMBRE" in
   api) MEM=512m ;;
   dashboard | mlflow) MEM=768m ;;
   pipeline) MEM=2g ;;
+  site) MEM=128m ;;
   *) echo "Imagen desconocida: $NOMBRE" >&2; exit 2 ;;
 esac
 # Las mismas restricciones que el securityContext de los manifiestos.
@@ -61,7 +62,8 @@ case "$NOMBRE" in
     ;;
   dashboard)
     docker run -d --name "$CONTENEDOR" "${LIMITES[@]}" -p 127.0.0.1:8501:8501 "$IMAGEN" > /dev/null
-    espera http://127.0.0.1:8501/_stcore/health
+    # El panel vive en /mlops: el sitio público ocupa la raíz del dominio.
+    espera http://127.0.0.1:8501/mlops/_stcore/health
     sigue_vivo
     ;;
   mlflow)
@@ -70,6 +72,15 @@ case "$NOMBRE" in
       -e MLFLOW_ARTIFACTS_DESTINATION=/tmp/artifacts \
       -e MLFLOW_ALLOWED_HOSTS=127.0.0.1,127.0.0.1:5000 "$IMAGEN" > /dev/null
     espera http://127.0.0.1:5000/health
+    sigue_vivo
+    ;;
+  site)
+    docker run -d --name "$CONTENEDOR" "${LIMITES[@]}" -p 127.0.0.1:8088:8080 "$IMAGEN" > /dev/null
+    espera http://127.0.0.1:8088/healthz
+    # La página carga su JS y sale con la CSP estricta (app.js no usa estilos en línea).
+    curl -fsS http://127.0.0.1:8088/ | grep -q 'src="app.js"'
+    curl -fsS -o /dev/null http://127.0.0.1:8088/app.js
+    curl -fsSI http://127.0.0.1:8088/ | grep -qi "^content-security-policy: default-src 'none'"
     sigue_vivo
     ;;
 esac

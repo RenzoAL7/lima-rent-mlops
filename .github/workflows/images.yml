@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - src/**
+      - site/**
       - scripts/**
       - docker/**
       - deploy/k3s/**
@@ -32,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [api, dashboard, pipeline, mlflow]
+        image: [api, dashboard, pipeline, mlflow, site]
     env:
       IMAGE: ghcr.io/renzoal7/lima-rent-${{ matrix.image }}
       # Fecha fija (2025-01-01) y no la del commit: los archivos y los .pyc no guardan cuándo se
@@ -130,7 +131,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "pyyaml>=6"
-      - name: Copiar los manifiestos y fijar los cuatro digests
+      - name: Copiar los manifiestos y fijar los digests
         id: pins
         run: |
           python scripts/promote.py cortex digests

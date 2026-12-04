@@ -1,6 +1,8 @@
 [server]
 headless = true
 port = 8501
+# El sitio público ocupa la raíz del dominio; el panel vive en /mlops (también en local).
+baseUrlPath = "mlops"
 enableXsrfProtection = true
 
 [browser]

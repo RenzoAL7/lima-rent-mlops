@@ -27,6 +27,8 @@ from ..training.champion import CHAMPION_PREFIX, load_champion
 from ..training.model import RentModel
 
 log = logging.getLogger(__name__)
+# Lo escribe publish.py. No se importa de ahí: arrastraría scipy, que la imagen de la API no trae.
+SITE_KEY = "site/resumen.json"
 
 
 class ModelHolder:
@@ -137,6 +139,40 @@ def status() -> dict:
     if last.get("fin"):
         age = (datetime.now(UTC) - datetime.fromisoformat(last["fin"])).total_seconds() / 86400
     return {**last, "dias_desde_ultima_corrida": None if age is None else round(age, 2)}
+
+
+class SiteData:
+    """site/resumen.json en memoria: el sitio lo pide en cada visita y cambia una vez por
+    semana. Se relee del bucket cada MODEL_RELOAD_SECONDS, igual que el champion."""
+
+    def __init__(self, storage: Storage, ttl: float):
+        self.storage, self.ttl = storage, ttl
+        self.data: dict | None = None
+        self.checked_at = -float("inf")
+        self.lock = threading.Lock()
+
+    def get(self) -> dict | None:
+        with self.lock:
+            if time.monotonic() - self.checked_at > self.ttl:
+                self.checked_at = time.monotonic()
+                try:
+                    self.data = self.storage.read_json(SITE_KEY) or self.data
+                except Exception:  # sin bucket: se sigue sirviendo la última copia
+                    log.exception("No se pudo leer %s", SITE_KEY)
+        return self.data
+
+
+site_data = SiteData(holder.storage, holder.settings.model_reload_seconds)
+
+
+@router.get("/sitio")
+def sitio() -> JSONResponse:
+    """Agregados semanales para el sitio público (los publica el pipeline)."""
+    data = site_data.get()
+    if data is None:
+        raise HTTPException(503, "Todavía no hay datos publicados")
+    # Cloudflare y el navegador pueden guardarlo 5 minutos: cambia una vez por semana.
+    return JSONResponse(data, headers={"Cache-Control": "public, max-age=300"})
 
 
 def _require_model() -> RentModel:

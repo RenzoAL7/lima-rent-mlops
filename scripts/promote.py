@@ -18,7 +18,7 @@ APPLICATION = "clusters/rnz-prod/lima-rent-application.yaml"
 APPLICATION_NAME = "lima-rent-prod"
 CORTEX_REPO = "https://github.com/RenzoAL7/K3s-Cortex.git"
 REGISTRY = "ghcr.io/renzoal7/lima-rent-"
-IMAGES = ("api", "dashboard", "pipeline", "mlflow")
+IMAGES = ("api", "dashboard", "pipeline", "mlflow", "site")
 DIGEST = re.compile(r"^sha256:[a-f0-9]{64}$")
 HEADER = "# Generado por scripts/promote.py de RenzoAL7/lima-rent-mlops. No editar a mano.\n"
 

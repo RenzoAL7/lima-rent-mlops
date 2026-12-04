@@ -5,7 +5,7 @@ Lima Rent MLOps corre en el clúster [K3s-Cortex](https://github.com/RenzoAL7/K3
 ## Flujo
 
 1. Un push a `main` ejecuta CI (`ci.yml`): ruff, pytest, dos semanas simuladas y render de los manifiestos.
-2. `images.yml` construye las cuatro imágenes (`api`, `dashboard`, `pipeline` y `mlflow`) **solo para arm64**, en runners ARM nativos (`ubuntu-24.04-arm`), sin QEMU. Antes de publicar, `scripts/probar-imagen.sh` prueba cada una con las restricciones del clúster: raíz de solo lectura, `/tmp` en tmpfs, sin capabilities y con el límite de memoria de su manifiesto. La imagen del pipeline corre una semana sintética completa.
+2. `images.yml` construye las cinco imágenes (`api`, `dashboard`, `pipeline`, `mlflow` y `site`) **solo para arm64**, en runners ARM nativos (`ubuntu-24.04-arm`), sin QEMU. Antes de publicar, `scripts/probar-imagen.sh` prueba cada una con las restricciones del clúster: raíz de solo lectura, `/tmp` en tmpfs, sin capabilities y con el límite de memoria de su manifiesto. La imagen del pipeline corre una semana sintética completa.
 3. Las imágenes se publican en GHCR con el tag `sha-<commit>` y se guarda el digest del manifiesto arm64 de cada una.
 
    **Despliegues rápidos: una imagen sin cambios conserva su digest.** Así el clúster no reinicia ni descarga lo que no cambió. Por ejemplo, MLflow solo se reinicia cuando cambian sus dependencias. Para lograrlo:
@@ -13,7 +13,7 @@ Lima Rent MLOps corre en el clúster [K3s-Cortex](https://github.com/RenzoAL7/K3
    - **Construcción reproducible.** `SOURCE_DATE_EPOCH` es una fecha fija y se usa `rewrite-timestamp`. Los `.pyc` se compilan en un solo proceso, en orden y validados por hash: `uv` compila en paralelo y algunos salían distintos en cada construcción. Además, las capas de apt no traen logs y se quita el `uv_cache.json` del proyecto. Dos construcciones sin caché del mismo código dan el mismo digest.
    - **Sin la etiqueta del commit en la imagen**, porque cambiaba el digest en cada push. El commit queda en el tag `sha-<commit>` y en la atestación de procedencia.
    - **Se fija el manifiesto arm64, no el índice.** El índice incluye la atestación, que cambia en cada commit.
-4. El job `promote` ejecuta `scripts/promote.py`, que copia `deploy/k3s` a `apps/lima-rent-mlops` en K3s-Cortex y fija los cuatro digests en el overlay `prod`. Después hace un commit directo en `main` de Cortex.
+4. El job `promote` ejecuta `scripts/promote.py`, que copia `deploy/k3s` a `apps/lima-rent-mlops` en K3s-Cortex y fija los digests de las cinco imágenes en el overlay `prod`. Después hace un commit directo en `main` de Cortex.
 5. El webhook de GitHub avisa a Argo CD, que sincroniza en segundos. Para revertir, se revierte ese commit en K3s-Cortex.
 
 Un **modelo nuevo no necesita despliegue**. El CronJob lo exporta a `models/champion/` en el bucket y la API lo recarga en menos de 5 minutos (`MODEL_RELOAD_SECONDS`).
@@ -23,7 +23,8 @@ Un **modelo nuevo no necesita despliegue**. El CronJob lo exporta a `models/cham
 | Recurso | Réplicas | Memoria (request / límite) | Expuesto |
 |---|---|---|---|
 | `lima-rent-api` (FastAPI) | 2 | 160 Mi / 512 Mi | `/api` en el Ingress |
-| `lima-rent-dashboard` (Streamlit) | 1 | 256 Mi / 768 Mi | `/` en el Ingress |
+| `lima-rent-site` (Nginx, sitio público) | 2 | 32 Mi / 128 Mi | `/` en el Ingress |
+| `lima-rent-dashboard` (Streamlit, panel MLOps) | 1 | 256 Mi / 768 Mi | `/mlops` en el Ingress |
 | `lima-rent-mlflow` | 1 | 320 Mi / 768 Mi | No (port-forward) |
 | `lima-rent-postgres` (StatefulSet, 1 Gi) | 1 | 96 Mi / 256 Mi | No |
 | CronJob `lima-rent-weekly` (lunes 06:00, Lima) | — | 640 Mi / 2 Gi | — |
@@ -37,8 +38,9 @@ Las `NetworkPolicy` permiten solo estos caminos:
 - MLflow solo acepta conexiones del pipeline.
 - La API recibe tráfico del dashboard y de Traefik.
 - El dashboard recibe tráfico solo de Traefik.
+- El sitio recibe tráfico solo de Traefik. No habla con la API: es el navegador el que pide `/api/sitio` y `/api/predict`.
 
-Todos los pods corren como usuario 1000, con raíz de solo lectura y sin token de la API de Kubernetes.
+Todos los pods corren sin root (usuario 1000; el Nginx del sitio, 101), con raíz de solo lectura y sin token de la API de Kubernetes.
 
 ## Pasos únicos (a mano)
 
@@ -76,7 +78,9 @@ git add clusters/rnz-prod && git commit -m "feat(lima-rent): registrar la aplica
 
 ### 5. Primera publicación de imágenes
 
-Haz push a `main` (o ejecuta **Imagenes** a mano desde Actions). Cuando termine, en GitHub → Packages, cambia la visibilidad de los cuatro paquetes `lima-rent-*` a **Public**, igual que los de peru-spend-tracker. Si siguen privados, los pods quedan en `ImagePullBackOff`.
+Haz push a `main` (o ejecuta **Imagenes** a mano desde Actions). Cuando termine, en GitHub → Packages, cambia la visibilidad de los cinco paquetes `lima-rent-*` a **Public**, igual que los de peru-spend-tracker. Si siguen privados, los pods quedan en `ImagePullBackOff`.
+
+Un paquete nuevo, como `lima-rent-site`, nace privado. Para que el despliegue no se quede esperándolo, ejecuta **Imagenes** a mano sobre la rama antes de mergear: publica las imágenes sin promoverlas, y así puedes hacer público el paquete antes de que Argo CD lo pida.
 
 ### 6. Dominio
 
@@ -103,6 +107,7 @@ La primera corrida prueba que el bucket acepte escrituras antes de empezar: si e
 ```bash
 curl https://lima-rent.renzoaguilar.dev/api/ready
 curl https://lima-rent.renzoaguilar.dev/api/status
+curl https://lima-rent.renzoaguilar.dev/api/sitio   # el resumen que muestra el sitio
 ```
 
 ## Operación
@@ -123,5 +128,14 @@ curl https://lima-rent.renzoaguilar.dev/api/status
     | kubectl apply -f -
   ```
 
-- **Alertas:** `monitor.yml` revisa cada 3 horas el dashboard, `/api/ready`, una predicción de prueba y que la última corrida haya terminado bien y tenga como máximo 8 días. Si algo falla, abre o actualiza un issue (GitHub lo notifica por correo) y lo cierra cuando todo vuelve a responder.
+- **Publicar el resumen del sitio sin esperar al lunes** (por ejemplo, tras cambiar `publish.py`). Solo lee el lago y escribe `site/resumen.json`, en segundos:
+
+  ```bash
+  kubectl -n lima-rent create job --from=cronjob/lima-rent-weekly lima-rent-publish --dry-run=client -o yaml \
+    | kubectl patch --local -f - --type=json -o yaml \
+        -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["lima-rent","publish"]}]' \
+    | kubectl apply -f -
+  ```
+
+- **Alertas:** `monitor.yml` revisa cada 3 horas el sitio, el panel MLOps, `/api/ready`, `/api/sitio`, una predicción de prueba y que la última corrida haya terminado bien y tenga como máximo 8 días. Si algo falla, abre o actualiza un issue (GitHub lo notifica por correo) y lo cierra cuando todo vuelve a responder.
 - **Revertir un modelo:** en MLflow, mueve el alias `champion` a la versión anterior y copia sus archivos a `models/champion/`. El historial de decisiones está en `models/history.json` y en la página *Historial de modelos*.

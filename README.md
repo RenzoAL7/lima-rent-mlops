@@ -11,11 +11,15 @@ El proyecto es un ciclo MLOps completo sobre datos reales que cambian:
 
 Todo corre en la capa gratuita de Oracle Cloud.
 
-**Demo:** https://lima-rent.renzoaguilar.dev · **API:** https://lima-rent.renzoaguilar.dev/api/docs (tras el primer despliegue)
+**Sitio:** https://lima-rent.renzoaguilar.dev · **Panel MLOps:** https://lima-rent.renzoaguilar.dev/mlops/ · **API:** https://lima-rent.renzoaguilar.dev/api/docs
 
 > Proyecto educativo. No es una tasación. Ver [docs/datos.md](docs/datos.md) sobre las fuentes y sus términos de uso.
 
 ## Qué hace
+
+**El sitio público** (`/`) es una página estática que responde la pregunta de fondo: cuánto cuesta alquilar un depa en Lima. Muestra la mediana por número de dormitorios, tres hallazgos escritos a partir de los números de la semana, el precio por m² de cada distrito frente a la referencia del BCRP, el predictor y qué tan bien acierta el modelo. La pipeline publica cada lunes un resumen con solo agregados (`site/resumen.json`, servido en `/api/sitio`), así que el sitio nunca muestra avisos individuales.
+
+**El panel MLOps** (`/mlops/`, Streamlit) es la vista técnica:
 
 | Página | Qué muestra |
 |---|---|
@@ -39,7 +43,8 @@ flowchart LR
     MLF[MLflow<br/>tracking + registry]
     PG[(Postgres)]
     API[FastAPI<br/>/api]
-    DASH[Streamlit<br/>Lima Rent MLOps]
+    SITE[Nginx<br/>sitio público]
+    DASH[Streamlit<br/>panel /mlops]
   end
   OS[(OCI Object Storage<br/>bronze · silver · models · monitoring)]
   IC & BCRP & ENAHO --> CJ
@@ -49,8 +54,10 @@ flowchart LR
   MLF -->|artefactos| OS
   OS -->|champion| API
   OS -->|métricas, drift| DASH
+  OS -->|resumen semanal| API
   DASH -->|/api/predict| API
-  U((Visitante)) -->|Cloudflare → LB → Traefik| DASH
+  U((Visitante)) -->|Cloudflare → LB → Traefik| SITE & DASH
+  U -->|/api/sitio · /api/predict| API
 ```
 
 ### La corrida semanal (`lima-rent weekly`)
@@ -66,14 +73,15 @@ flowchart LR
    - se fuerza a mano.
 6. **Entrenamiento:** split temporal y Optuna (TPE) sobre tres LightGBM de regresión por cuantiles (p10, p50 y p90) del log del precio. Se registra en MLflow con el alias `challenger`.
 7. **Promoción:** el challenger reemplaza al champion solo si mejora el MAE al menos un 1 % sobre el mismo holdout. Al promoverlo, se mueve el alias `champion` y se exporta el modelo a `models/champion/` en el bucket.
-8. La API recarga el champion en menos de 5 minutos, **sin redesplegar**.
+8. **Sitio:** `site/resumen.json` con los agregados de la semana (mercado, distritos con al menos 20 avisos, error del modelo). La API lo sirve en `/api/sitio`.
+9. La API recarga el champion y el resumen en menos de 5 minutos, **sin redesplegar**.
 
 ### CI/CD
 
 ```mermaid
 flowchart LR
   push[push a main] --> ci[ci.yml<br/>ruff · pytest · 2 semanas simuladas · kustomize]
-  push --> img[images.yml<br/>4 imágenes arm64 en runner ARM → GHCR]
+  push --> img[images.yml<br/>5 imágenes arm64 en runner ARM → GHCR]
   img --> prom[promote.py<br/>commit con digests en K3s-Cortex]
   prom --> argo[Argo CD sincroniza]
   mon[monitor.yml<br/>cada 3 h] -->|issue si algo falla| issues[GitHub Issues]
@@ -90,6 +98,7 @@ flowchart LR
 - **Cada imagen instala solo su extra de uv** (`pipeline`, `api`, `dashboard` y `tracking`). Un test bloquea los paquetes ajenos para detectar importaciones que fallarían dentro del contenedor.
 - **Imágenes recortadas y en dos capas.** `docker/podar-venv.sh` quita de cada entorno las pruebas de las librerías, las cabeceras C y los clientes sin uso (entre 21 % y 39 % menos al descargar), y el pipeline usa `mlflow-skinny` en vez de MLflow completo. Las dependencias van en una capa y el código en otra de ~100 KB, así que un despliegue normal solo descarga la segunda.
 - **Construcción reproducible.** La caché de capas está en GHCR, la fecha de los archivos es fija y los `.pyc` se validan por hash. Una imagen que no cambió conserva su digest, así que el clúster no la reinicia ni la descarga.
+- **Un sitio estático para el público y Streamlit para la vista técnica.** La portada es HTML, CSS y JS sin frameworks en Nginx (32 MiB por réplica, CSP estricta). Los datos llegan por `/api/sitio`, así que la imagen del sitio solo cambia cuando cambia `site/` y no hay que reconstruirla cada semana.
 - **GitOps por digest.** Lo que corre en el clúster es exactamente la imagen que se probó. Revertir es revertir un commit en K3s-Cortex.
 
 ## Desarrollo local
@@ -106,9 +115,16 @@ make smoke     # dos semanas simuladas: modelo inicial y luego drift + reentrena
 Todo el sistema en Docker: SeaweedFS imita a OCI Object Storage, y se levantan además Postgres, MLflow, la API y el dashboard.
 
 ```bash
-make up        # http://localhost:8501 (dashboard) · :8080/api/docs · :5001 (MLflow)
+make up        # http://localhost:8501/mlops/ (panel) · :8080/api/docs · :5001 (MLflow)
 make demo      # corre dos semanas sintéticas dentro de compose
 make down
+```
+
+El sitio público en local, con la misma CSP que en el clúster. Reenvía `/api` a la API local (puerto 8080):
+
+```bash
+make sitio                                      # http://127.0.0.1:8000
+make sitio DATOS=data/demo/site/resumen.json    # /api/sitio desde un resumen generado con `lima-rent publish`
 ```
 
 Contra datos reales (scraping de Infocasas, lento a propósito):
@@ -131,12 +147,14 @@ src/lima_rent_mlops/
   monitoring/     drift.py (PSI, KS) · performance.py
   serving/        api.py (FastAPI)
   dashboard/      app.py + pages/ (Streamlit)
+  publish.py      resumen semanal del sitio (solo agregados)
   pipeline.py     la corrida semanal · cli.py (`lima-rent`) · storage.py (local o S3)
+site/             sitio público: index.html · app.js · styles.css (sin frameworks)
 docker/           un Dockerfile por imagen (arm64, multi-stage)
 deploy/compose/   sistema completo en local
 deploy/k3s/       base + overlay prod (kustomize)
 deploy/argocd/    Application para K3s-Cortex
-scripts/          promote.py (GitOps) · crear-secretos.sh
+scripts/          promote.py (GitOps) · crear-secretos.sh · sitio-local.py
 docs/             datos.md · despliegue.md
 ```
 

@@ -1,10 +1,12 @@
 """Prueba de punta a punta: dos semanas simuladas y la API sirviendo el champion resultante."""
 
 import importlib
+import json
 from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
+from lima_rent_mlops import publish
 from lima_rent_mlops.config import Settings
 from lima_rent_mlops.fixture import make_fx, make_raw
 from lima_rent_mlops.pipeline import run_weekly
@@ -30,6 +32,15 @@ def test_two_weeks_then_api(env, scraped_at):
     assert not storage.read_parquet("monitoring/performance.parquet").empty
     assert storage.read_parquet("monitoring/drift.parquet")["drift"].any()
 
+    # Datos del sitio: solo agregados, con las dos semanas y el error real del champion.
+    site = storage.read_json(publish.SITE_KEY)
+    assert [w["semana"] for w in site["semanas"]] == ["2026-W45", "2026-W46"]
+    assert site["mercado"]["avisos"] > 0 and site["modelo"]["produccion"]["n"] > 200
+    m2 = [d["mediana_m2_pen"] for d in site["distritos"]]
+    assert m2 == sorted(m2, reverse=True)
+    assert all(d["n"] >= publish.MIN_LISTINGS for d in site["distritos"])
+    assert '"id"' not in json.dumps(site) and "latitud" not in json.dumps(site)
+
     from lima_rent_mlops.serving import api
 
     importlib.reload(api)  # vuelve a leer la configuración del entorno de la prueba
@@ -44,3 +55,7 @@ def test_two_weeks_then_api(env, scraped_at):
     assert low <= data["estimado"] <= high and data["veredicto"] == "caro"
     assert client.post("/api/predict", json={**body, "distrito": "Arequipa"}).status_code == 422
     assert client.get("/api/status").json()["estado"] == "ok"
+    response = client.get("/api/sitio")
+    assert response.status_code == 200 and response.json()["semana"] == "2026-W46"
+    assert response.headers["cache-control"] == "public, max-age=300"
+    assert api.SITE_KEY == publish.SITE_KEY

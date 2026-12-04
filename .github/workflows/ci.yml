@@ -31,6 +31,9 @@ jobs:
         # Semana 1 entrena el modelo inicial; semana 2 trae drift y debe disparar el
         # reentrenamiento. Mismo comando que corre el CronJob en el clúster.
         run: make smoke
+      - name: Sitio público
+        # El JS del sitio no pasa por un bundler: basta con que se pueda leer.
+        run: node --check site/app.js && node --check site/theme.js
       - name: Renderizar manifiestos y compose
         run: |
           make render

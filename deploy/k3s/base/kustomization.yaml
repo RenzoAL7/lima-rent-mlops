@@ -8,6 +8,7 @@ resources:
   - mlflow.yaml
   - api.yaml
   - dashboard.yaml
+  - site.yaml
   - pipeline.yaml
   - network-policy.yaml
   - quota.yaml
