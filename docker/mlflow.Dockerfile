@@ -4,19 +4,22 @@ FROM ghcr.io/astral-sh/uv:0.12.18 AS uv
 
 FROM python:3.12-slim-bookworm AS build
 COPY --from=uv /uv /usr/local/bin/uv
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/venv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-# Con SOURCE_DATE_EPOCH (lo fija el workflow) los .pyc se validan por hash y no guardan la hora
-# de extracción: dos construcciones del mismo uv.lock dan la misma capa, byte a byte.
-ARG SOURCE_DATE_EPOCH
 # Solo las dependencias del extra "tracking": el servidor no necesita el código del proyecto.
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project --extra tracking
 # Quita pruebas, cabeceras C y datos sin uso de las librerías (ver el script).
 RUN --mount=type=bind,source=docker/podar-venv.sh,target=/podar-venv.sh \
     sh /podar-venv.sh /opt/venv
+# Bytecode reproducible: validado por hash (sin la hora de construcción) y compilado en un
+# solo proceso y en orden. uv compila en paralelo y algunos .pyc salían distintos entre
+# construcciones, lo que cambiaba el digest de la capa de dependencias. -f: la comprobación de
+# podar-venv.sh ya dejó algunos .pyc con la hora de construcción y hay que reescribirlos.
+RUN PYTHONHASHSEED=0 /opt/venv/bin/python -m compileall -q -f --invalidation-mode checked-hash \
+    /opt/venv/lib
 
 FROM python:3.12-slim-bookworm
 ARG SOURCE_DATE_EPOCH

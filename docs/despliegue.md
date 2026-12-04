@@ -10,7 +10,7 @@ Lima Rent MLOps corre en el clúster [K3s-Cortex](https://github.com/RenzoAL7/K3
 
    **Despliegues rápidos: una imagen sin cambios conserva su digest.** Así el clúster no reinicia ni descarga lo que no cambió. Por ejemplo, MLflow solo se reinicia cuando cambian sus dependencias. Para lograrlo:
    - **Caché de capas en GHCR** (tag `buildcache` de cada paquete). La caché de GitHub Actions se borra tras 7 días sin uso, y con despliegues semanales casi nunca servía.
-   - **Construcción reproducible.** `SOURCE_DATE_EPOCH` es una fecha fija y se usa `rewrite-timestamp`. Con eso, los `.pyc` se validan por hash y no guardan la hora de construcción, y las capas de apt no traen logs. Dos construcciones sin caché del mismo código dan el mismo digest.
+   - **Construcción reproducible.** `SOURCE_DATE_EPOCH` es una fecha fija y se usa `rewrite-timestamp`. Los `.pyc` se compilan en un solo proceso, en orden y validados por hash: `uv` compila en paralelo y algunos salían distintos en cada construcción. Además, las capas de apt no traen logs y se quita el `uv_cache.json` del proyecto. Dos construcciones sin caché del mismo código dan el mismo digest.
    - **Sin la etiqueta del commit en la imagen**, porque cambiaba el digest en cada push. El commit queda en el tag `sha-<commit>` y en la atestación de procedencia.
    - **Se fija el manifiesto arm64, no el índice.** El índice incluye la atestación, que cambia en cada commit.
 4. El job `promote` ejecuta `scripts/promote.py`, que copia `deploy/k3s` a `apps/lima-rent-mlops` en K3s-Cortex y fija los cuatro digests en el overlay `prod`. Después hace un commit directo en `main` de Cortex.
