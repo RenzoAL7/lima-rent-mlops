@@ -9,7 +9,7 @@
 # Uso (desde la raíz del repo):
 #   docker compose -f deploy/compose/docker-compose.yml up -d --build
 #   docker compose -f deploy/compose/docker-compose.yml run --rm pipeline lima-rent weekly --fixture 800
-#   Dashboard: http://localhost:8501 · API: http://localhost:8080/api/docs
+#   Panel MLOps: http://localhost:8501/mlops/ · API: http://localhost:8080/api/docs
 #   MLflow: http://localhost:5001 · S3: http://localhost:8333 (local / local-secret)
 
 x-s3: &s3

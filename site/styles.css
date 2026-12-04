@@ -1,0 +1,138 @@
+/* Lima Rent: el mismo lenguaje visual que Peru Spend Tracker, con el verde azulado del proyecto. */
+:root {
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --bg: #ffffff; --ink: #101820; --muted: #55606c; --strong: #2e3844;
+  --line: #e2e6eb; --soft: #eef1f4; --track: #e6eaef; --card: #f5f7f9;
+  --bar: #0f766e; --range: #99d5cd; --ref: #b45309; --link: #0f5f59; --accent: #0f766e;
+  --good: #15803d; --bad: #b91c1c;
+  --field: #ffffff; --field-line: #aeb7c2; --focus: #f2b84b;
+  color-scheme: light;
+}
+:root[data-theme="oscuro"] {
+  --bg: #12171e; --ink: #e9edf2; --muted: #a3aebc; --strong: #c6cfda;
+  --line: #2a313b; --soft: #222932; --track: #263040; --card: #1a2029;
+  --bar: #2dd4bf; --range: #1f5f58; --ref: #f59e0b; --link: #5eead4; --accent: #2dd4bf;
+  --good: #4ade80; --bad: #f87171;
+  --field: #171d25; --field-line: #4a5563;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--bg); scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--sans); }
+a { color: var(--link); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button { font: inherit; cursor: pointer; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 16px; top: 8px; background: var(--field); color: var(--ink); padding: 8px; z-index: 10; }
+.mono { font-family: var(--mono); }
+.page { max-width: 1120px; margin: 0 auto; padding: 0 clamp(16px, 3.6vw, 48px) 40px; }
+main:focus { outline: none; }
+
+/* Cabecera */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); font-size: 20px; font-weight: 800; letter-spacing: -.02em; text-decoration: none; }
+.mark { width: 12px; height: 24px; background: var(--accent); }
+nav { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 15px; font-weight: 500; }
+nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+.tools { display: flex; gap: 8px; margin-left: auto; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--field-line); border-radius: 2px; background: var(--field); color: var(--ink); }
+.icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn.gh svg { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+.icon-btn .icon-claro { display: none; }
+:root[data-theme="oscuro"] .icon-btn .icon-claro { display: block; }
+:root[data-theme="oscuro"] .icon-btn .icon-oscuro { display: none; }
+/* En el celular la marca y los botones comparten la primera fila; las secciones van debajo. */
+@media (max-width: 620px) {
+  .tools { order: 2; }
+  nav { order: 3; width: 100%; gap: 0 16px; }
+}
+
+/* Tipografía y secciones */
+h1, h2, h3 { letter-spacing: -.02em; }
+h1 { margin: 14px 0 0; font-size: clamp(32px, 5vw, 54px); font-weight: 800; line-height: 1.04; max-width: 19em; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--accent); }
+h2 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.15; }
+h3 { margin: 26px 0 0; font-size: 18px; font-weight: 650; }
+section { padding: 34px 0; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
+.hero { padding: 36px 0 30px; border-top: 0; }
+.meta { margin: 0; color: var(--muted); font-size: 13px; }
+.lead { margin: 14px 0 0; max-width: 36em; font-size: 20px; }
+.sub { margin: 8px 0 0; color: var(--muted); font-size: 15px; max-width: 48em; }
+.eyebrow { margin: 0; color: var(--muted); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+
+/* Indicadores */
+.kpis { display: flex; flex-wrap: wrap; gap: 18px 32px; margin: 26px 0 0; padding: 0; list-style: none; }
+.kpi { flex: 1 1 150px; padding-top: 10px; border-top: 2px solid var(--ink); }
+.kpi span { display: block; color: var(--muted); font-size: 14px; }
+.kpi b { display: block; margin-top: 2px; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.kpi small { display: block; color: var(--muted); font-size: 13px; }
+.kpi.warn { border-top-color: var(--ref); }
+
+/* Hallazgos */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; counter-reset: card; }
+.card { padding: 18px 20px; background: var(--card); border-top: 3px solid var(--accent); counter-increment: card; }
+.card::before { content: "0" counter(card); display: block; color: var(--muted); font: 600 13px var(--mono); }
+.card p { margin: 8px 0 0; font-size: 19px; font-weight: 650; line-height: 1.3; }
+.card small { display: block; margin-top: 8px; color: var(--muted); font-size: 14px; }
+
+/* Ranking de distritos */
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+.key { display: inline-block; width: 18px; height: 10px; margin-left: 8px; }
+.key:first-child { margin-left: 0; }
+.key-bar { background: var(--bar); height: 4px; }
+.key-range { background: var(--range); }
+.key-bcrp { width: 3px; height: 14px; background: var(--ref); }
+.ranking { margin: 10px 0 0; padding: 0; list-style: none; }
+.rank { display: grid; grid-template-columns: minmax(130px, 200px) 1fr minmax(92px, auto); align-items: center; gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--soft); }
+.rank-name { font-weight: 550; }
+.rank-name small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
+.rank-value { text-align: right; font: 500 15px var(--mono); }
+.rank-value small { display: block; color: var(--muted); font-size: 12px; }
+.lane { position: relative; height: 18px; }
+.lane-range { position: absolute; top: 3px; height: 12px; background: var(--range); }
+.lane-median { position: absolute; top: 0; width: 3px; height: 18px; margin-left: -1px; background: var(--bar); }
+.lane-bcrp { position: absolute; top: -3px; width: 3px; height: 24px; margin-left: -1px; background: var(--ref); }
+@media (max-width: 620px) {
+  .rank { grid-template-columns: 1fr auto; }
+  .lane { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Predictor */
+.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 16px; margin: 20px 0 0; padding: 20px; background: var(--card); }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 550; }
+.field small { color: var(--muted); font-weight: 400; }
+/* El texto opcional ocupa una línea más: las cajas se alinean abajo, no a la etiqueta. */
+.field input, .field select { margin-top: auto; }
+.field.wide { grid-column: span 2; }
+@media (max-width: 420px) { .field.wide { grid-column: auto; } }
+.field input, .field select { height: 44px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 2px; background: var(--field); color: var(--ink); font: inherit; font-weight: 400; }
+.primary { align-self: end; height: 44px; padding: 0 22px; border: 0; border-radius: 2px; background: var(--accent); color: #fff; font-weight: 650; }
+:root[data-theme="oscuro"] .primary { color: #06201d; }
+.primary:disabled { opacity: .6; cursor: progress; }
+.result { margin-top: 22px; }
+.result .big { margin: 0; font-size: clamp(34px, 5vw, 48px); font-weight: 800; letter-spacing: -.02em; }
+.result .big small { color: var(--muted); font-size: 18px; font-weight: 500; }
+.interval { position: relative; height: 46px; margin: 18px 0 0; }
+.interval-track { position: absolute; left: 0; right: 0; top: 14px; height: 12px; background: var(--track); }
+.interval-range { position: absolute; top: 14px; height: 12px; background: var(--range); }
+.interval-median { position: absolute; top: 8px; width: 3px; height: 24px; margin-left: -1px; background: var(--bar); }
+.interval-price { position: absolute; top: 12px; width: 16px; height: 16px; margin-left: -8px; border: 2px solid var(--bg); border-radius: 50%; background: var(--ref); }
+.interval-label { position: absolute; top: 30px; transform: translateX(-50%); color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
+.verdict { margin: 14px 0 0; font-size: 18px; }
+.verdict.caro b { color: var(--bad); }
+.verdict.barato b { color: var(--good); }
+.share { margin: 12px 0 0; font-size: 14px; }
+.error { color: var(--bad); }
+
+/* Cómo funciona */
+.steps { margin: 16px 0 0; padding-left: 22px; max-width: 48em; }
+.steps li { margin: 8px 0; }
+.plain { margin: 8px 0 0; padding-left: 20px; max-width: 48em; }
+.plain li { margin: 6px 0; }
+
+.foot { padding: 22px 0 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.foot p { margin: 4px 0; }

@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     # En el clúster se usa --solo enaho: el BCRP bloquea las IP de OCI y su serie se sube desde
     # otra red con scripts/actualizar-bcrp.sh.
     context.add_argument("--solo", choices=["bcrp", "enaho"], help="Actualiza una sola fuente")
+    sub.add_parser("publish", help="Regenera site/resumen.json sin correr la semana completa")
     sub.add_parser("status", help="Muestra el resumen de la última corrida")
 
     args = parser.parse_args(argv)
@@ -74,6 +75,14 @@ def main(argv: list[str] | None = None) -> int:
         if failed:
             logging.error("Fuentes sin actualizar: %s", ", ".join(failed))
             return 1
+    elif args.command == "publish":
+        from .publish import publish_site
+        from .storage import Storage
+
+        data = publish_site(Storage(settings))
+        print(json.dumps({k: data[k] for k in ("semana", "fecha_datos")} | {
+            "avisos": data["mercado"]["avisos"], "distritos": len(data["distritos"])},
+            ensure_ascii=False))
     elif args.command == "status":
         from .storage import Storage
 

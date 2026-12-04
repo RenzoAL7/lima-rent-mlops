@@ -6,7 +6,8 @@
 4. Drift de features, target y predicciones contra la referencia del champion
 5. ¿Reentrenar? Sí, si no hay champion, si hay drift o si el MAPE supera el umbral
 6. Challenger -> comparación con el champion -> promoción solo si mejora
-7. monitoring/last_run.json: resumen que leen la API, el dashboard y el monitor de GitHub
+7. site/resumen.json: agregados para el sitio público
+8. monitoring/last_run.json: resumen que leen la API, el dashboard y el monitor de GitHub
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from .config import Settings
 from .monitoring.drift import feature_drift, target_by_week, week_label
 from .monitoring.performance import evaluate_new_listings
 from .processing.clean import clean_snapshot, quality_summary, update_history
+from .publish import publish_site
 from .storage import Storage
 from .training.champion import load_champion, load_reference
 from .training.evaluate import TOTAL
@@ -164,6 +166,9 @@ def run_weekly(settings: Settings, raw: pd.DataFrame | None = None,
                             "detalle": event["detalle"], "version": result.version})
         else:
             summary["reentrenamiento"] = None
+
+        # 7. Datos del sitio público (agregados, sin avisos individuales)
+        publish_site(storage)
         summary["estado"] = "ok"
         return summary
     except Exception as error:
