@@ -6,6 +6,7 @@
 |---|---|---|---|
 | [Infocasas](https://www.infocasas.com.pe) | Avisos de alquiler de departamentos en Lima Metropolitana y Callao | Semanal (scraping) | Entrenamiento, ground truth semanal y drift |
 | [BCRP](https://estadisticas.bcrp.gob.pe) | Tipo de cambio venta (`PD04640PD`), precio de venta por m² y PER de alquiler por distrito | Diaria / trimestral | Convertir USD a soles; contexto de mercado en la página Drift |
+| [SUNAT](https://www.sunat.gob.pe/a/txt/tipoCambio.txt) | Tipo de cambio del día (el mismo de la SBS) | Diaria | Respaldo del BCRP para el tipo de cambio |
 | [INEI, ENAHO módulo 100](https://proyectos.inei.gob.pe/microdatos/) | Alquiler mensual que pagan los hogares (`P105B`) | Anual | Contexto: lo que se paga frente a lo que se pide |
 
 Properati (BigQuery público), Urbania y Adondevivir se evaluaron y se descartaron: el dataset de Properati dejó de ser accesible y los otros dos portales bloquean clientes automáticos.
@@ -32,9 +33,16 @@ Reglas del scraper:
 - **Tipo de cambio:** serie diaria. Se descarga de forma incremental desde 2020 y los feriados se cubren con el último valor (`merge_asof`).
 - **Alquiler por m²:** para los 12 distritos que publica el BCRP, se calcula como venta por m² ÷ PER ÷ 12. Es la referencia "oficial" que se compara en la página Drift con la mediana de los avisos.
 
+**El BCRP bloquea las IP de los datacenters.** Desde la VM de OCI todo `bcrp.gob.pe` responde 403, aunque desde una conexión doméstica funciona. No se intenta saltar ese bloqueo:
+
+- **Tipo de cambio:** si el BCRP falla, la corrida semanal pide el del día a la SUNAT (`sources/sunat.py`), que publica el tipo de cambio de la SBS. Coincide con `PD04640PD`; la SUNAT lo fecha un día hábil después. Si también falla la SUNAT, se usa el último guardado.
+- **Alquiler por m²:** es trimestral, así que se actualiza a mano con `scripts/actualizar-bcrp.sh`, que lo descarga en el Mac y lo sube al bucket con el OCI CLI. El CronJob `lima-rent-context` solo actualiza la ENAHO (`lima-rent context --solo enaho`).
+
 ### ENAHO
 
 `sources/enaho.py` descarga el zip del módulo 100 de cada año y filtra los hogares de Lima y Callao que alquilan (`P105A = 1`). Se queda con el pago mensual (`P105B`), el factor de expansión y unas pocas variables de la vivienda.
+
+El servidor del INEI a veces corta una descarga a la mitad. Cada año se reintenta y se guarda apenas termina, así que un corte en 2021 no hace perder 2014–2020. Si al final falta algún año, el job termina en error.
 
 ## Lago de datos
 

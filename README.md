@@ -114,7 +114,7 @@ Contra datos reales (scraping de Infocasas, lento a propósito):
 
 ```bash
 cp .env.example .env
-uv run lima-rent context            # series del BCRP y la ENAHO
+uv run lima-rent context            # series del BCRP y la ENAHO (en el clúster solo la ENAHO)
 uv run lima-rent weekly --max-pages 5
 uv run lima-rent status
 ```
@@ -123,7 +123,7 @@ uv run lima-rent status
 
 ```
 src/lima_rent_mlops/
-  sources/        infocasas.py (scraping) · bcrp.py · enaho.py
+  sources/        infocasas.py (scraping) · bcrp.py · sunat.py · enaho.py · http.py
   processing/     schemas.py (Pandera) · clean.py · features.py
   training/       model.py (LightGBM por cuantiles) · train.py (Optuna + MLflow)
                   champion.py · promote.py · registry.py · evaluate.py

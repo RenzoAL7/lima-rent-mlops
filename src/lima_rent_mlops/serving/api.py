@@ -17,6 +17,7 @@ from typing import Annotated
 
 import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .. import __version__
@@ -125,7 +126,13 @@ def predict(request: PredictRequest) -> PredictResponse:
 @router.get("/status")
 def status() -> dict:
     """Resumen de la última corrida semanal: lo usa el monitor de GitHub Actions."""
-    last = holder.storage.read_json("monitoring/last_run.json", default={}) or {}
+    try:
+        last = holder.storage.read_json("monitoring/last_run.json", default={}) or {}
+    except Exception as error:  # credenciales o bucket mal: el monitor lo reporta tal cual
+        log.exception("No se pudo leer monitoring/last_run.json")
+        code = getattr(error, "response", {}).get("Error", {}).get("Code", "")
+        detail = f"{type(error).__name__} {code}".strip()
+        return JSONResponse({"estado": "bucket-inaccesible", "error": detail}, status_code=503)
     age = None
     if last.get("fin"):
         age = (datetime.now(UTC) - datetime.fromisoformat(last["fin"])).total_seconds() / 86400

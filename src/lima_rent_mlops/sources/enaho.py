@@ -15,6 +15,7 @@ import httpx
 import pandas as pd
 
 from ..districts import UBIGEO
+from .http import get_with_retries
 
 log = logging.getLogger(__name__)
 URL = "https://proyectos.inei.gob.pe/iinei/srienaho/descarga/CSV/{code}-Modulo01.zip"
@@ -32,8 +33,8 @@ def download_module100(year: int, client: httpx.Client | None = None) -> pd.Data
     own = client is None
     client = client or httpx.Client(timeout=300, follow_redirects=True)
     try:
-        response = client.get(url)
-        response.raise_for_status()
+        # El servidor del INEI a veces corta la descarga a la mitad: se reintenta el año.
+        response = get_with_retries(client, url, attempts=3, wait_seconds=20)
     finally:
         if own:
             client.close()

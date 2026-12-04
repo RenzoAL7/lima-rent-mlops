@@ -44,14 +44,16 @@ jobs:
           echo "$prediccion" | grep -q '"estimado":[1-9]' || falla "La predicción de prueba falló: ${prediccion:-sin respuesta}."
 
           estado=$(curl -s --max-time 20 "$SITE/api/status" || true)
+          # Primera línea: estado y días. Segunda: el error de la corrida, si lo hubo.
           resumen=$(echo "$estado" | python3 -c '
           import json, sys
           s = json.load(sys.stdin)
           dias = s.get("dias_desde_ultima_corrida")
           print(s.get("estado") or "sin-corridas", 999 if dias is None else int(dias))
-          ' 2>/dev/null || echo "ilegible 999")
-          read -r corrida dias <<< "$resumen"
-          [ "$corrida" = ok ] || falla "La última corrida del pipeline terminó en '$corrida'. Revisa el CronJob lima-rent-weekly."
+          print((s.get("error") or "")[:300])
+          ' 2>/dev/null || printf 'ilegible 999\n/api/status no devolvió JSON: %s\n' "${estado:0:200}")
+          { read -r corrida dias; IFS= read -r error; } <<< "$resumen"
+          [ "$corrida" = ok ] || falla "La última corrida del pipeline terminó en '$corrida'${error:+: \`$error\`}. Revisa el CronJob lima-rent-weekly."
           [ "${dias%.*}" -le "$MAX_DIAS" ] || falla "La última corrida tiene $dias días. ¿Se suspendió el CronJob?"
 
           {

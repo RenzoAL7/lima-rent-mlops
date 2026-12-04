@@ -32,7 +32,10 @@ def main(argv: list[str] | None = None) -> int:
     scrape = sub.add_parser("scrape", help="Solo scraping, guarda en bronze/")
     scrape.add_argument("--max-pages", type=int)
 
-    sub.add_parser("context", help="Actualiza las series del BCRP y la ENAHO")
+    context = sub.add_parser("context", help="Actualiza las series del BCRP y la ENAHO")
+    # En el clúster se usa --solo enaho: el BCRP bloquea las IP de OCI y su serie se sube desde
+    # otra red con scripts/actualizar-bcrp.sh.
+    context.add_argument("--solo", choices=["bcrp", "enaho"], help="Actualiza una sola fuente")
     sub.add_parser("status", help="Muestra el resumen de la última corrida")
 
     args = parser.parse_args(argv)
@@ -62,10 +65,15 @@ def main(argv: list[str] | None = None) -> int:
         Storage(settings).write_parquet(df, f"bronze/infocasas/fecha={day}/listings.parquet")
         print(f"{len(df)} avisos guardados")
     elif args.command == "context":
-        from .pipeline import refresh_context
+        from .pipeline import CONTEXT_SOURCES, refresh_context
         from .storage import Storage
 
-        refresh_context(Storage(settings))
+        storage = Storage(settings)
+        storage.check_access()
+        failed = refresh_context(storage, (args.solo,) if args.solo else CONTEXT_SOURCES)
+        if failed:
+            logging.error("Fuentes sin actualizar: %s", ", ".join(failed))
+            return 1
     elif args.command == "status":
         from .storage import Storage
 
