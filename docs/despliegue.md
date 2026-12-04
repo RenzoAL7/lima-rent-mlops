@@ -86,7 +86,13 @@ kubectl -n lima-rent create job --from=cronjob/lima-rent-weekly lima-rent-primer
 kubectl -n lima-rent logs -f job/lima-rent-primera
 ```
 
-La primera corrida hace scraping (unos 20 minutos a 4 s por página), entrena el modelo inicial y lo promueve. Después:
+Desde el Mac, sube también la serie del BCRP, que no se puede bajar desde OCI (ver [datos.md](datos.md#bcrp)):
+
+```bash
+scripts/actualizar-bcrp.sh
+```
+
+La primera corrida prueba que el bucket acepte escrituras antes de empezar: si el Secret `lima-rent-s3` está mal, falla en segundos con un mensaje que lo dice. Luego hace scraping (unos 20 minutos a 4 s por página), entrena el modelo inicial y lo promueve. Después:
 
 ```bash
 curl https://lima-rent.renzoaguilar.dev/api/ready

@@ -42,7 +42,8 @@ spec:
             - name: tmp
               emptyDir: {sizeLimit: 2Gi}
 ---
-# Series de contexto (BCRP trimestral, ENAHO anual): basta con una vez al mes.
+# Serie de contexto de la ENAHO (anual): basta con una vez al mes. El BCRP bloquea las IP de
+# OCI (403), así que su serie trimestral de alquiler/m² se sube con scripts/actualizar-bcrp.sh.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -69,7 +70,7 @@ spec:
             # Los anclajes YAML (&env) no cruzan documentos: se repite la configuración.
             - name: context
               image: ghcr.io/renzoal7/lima-rent-pipeline:local
-              command: [lima-rent, context]
+              command: [lima-rent, context, --solo, enaho]
               envFrom:
                 - configMapRef: {name: lima-rent-config}
                 - secretRef: {name: lima-rent-s3}

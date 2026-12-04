@@ -15,6 +15,8 @@ import pandas as pd
 
 from .config import Settings, get_settings
 
+_MISSING = {"404", "NoSuchKey", "NotFound"}
+
 
 class Storage:
     def __init__(self, settings: Settings | None = None):
@@ -41,6 +43,27 @@ class Storage:
             return self._client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
         return (self.root / key).read_bytes()
 
+    def delete(self, key: str) -> None:
+        if self._client:
+            self._client.delete_object(Bucket=self.bucket, Key=key)
+        else:
+            (self.root / key).unlink(missing_ok=True)
+
+    def check_access(self) -> None:
+        """Escribe, lee y borra un objeto de prueba. Falla en segundos si las credenciales o el
+        bucket están mal, en vez de descubrirlo después de 17 minutos de scraping."""
+        key = "monitoring/.acceso"
+        try:
+            self.write_bytes(key, b"ok")
+            self.read_bytes(key)
+            self.delete(key)
+        except Exception as error:
+            where = f"s3://{self.bucket}" if self._client else str(self.root)
+            raise PermissionError(
+                f"No se puede escribir en {where}: {error}. "
+                "Revisa el Secret lima-rent-s3 (scripts/crear-secretos.sh)."
+            ) from error
+
     def exists(self, key: str) -> bool:
         if self._client:
             from botocore.exceptions import ClientError
@@ -48,8 +71,13 @@ class Storage:
             try:
                 self._client.head_object(Bucket=self.bucket, Key=key)
                 return True
-            except ClientError:
-                return False
+            except ClientError as error:
+                # Solo un 404 significa "no existe". Un 403 (credenciales mal) se propaga: antes
+                # se confundía con "no hay modelo" y el problema real quedaba oculto.
+                status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+                if status == 404 or error.response.get("Error", {}).get("Code") in _MISSING:
+                    return False
+                raise
         return (self.root / key).exists()
 
     def list(self, prefix: str) -> list[str]:

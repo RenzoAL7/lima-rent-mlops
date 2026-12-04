@@ -32,46 +32,79 @@ FX = "silver/fx_usd_pen.parquet"
 
 
 def refresh_fx(storage: Storage, until: date) -> pd.DataFrame:
-    """Tipo de cambio diario desde 2020; solo pide al BCRP lo que falta."""
-    from .sources import bcrp
+    """Tipo de cambio diario desde 2020.
+
+    Primero el BCRP, que da la serie completa. El BCRP bloquea las IP de los datacenters (OCI
+    recibe 403), así que el respaldo es el tipo de cambio del día que publica la SUNAT: es el
+    mismo de la SBS. Solo los errores de red de las fuentes se toleran; si falla el bucket,
+    la corrida falla.
+    """
+    from .sources import bcrp, sunat
 
     fx = storage.read_parquet_or_empty(FX)
     start = date(2020, 1, 1) if fx.empty else (fx["fecha"].max() - timedelta(days=10)).date()
+    fresh = None
     try:
         fresh = bcrp.fx_usd_pen(start, until)
+    except Exception as error:
+        log.warning("BCRP no disponible (%s); se pide el tipo de cambio a la SUNAT", error)
+        try:
+            fresh = sunat.fx_today()
+        except Exception as error_sunat:
+            if fx.empty:
+                raise RuntimeError("Sin tipo de cambio: fallaron el BCRP y la SUNAT") from error
+            log.warning("SUNAT no disponible (%s); se usa el tipo de cambio guardado",
+                        error_sunat)
+    if fresh is not None:
         fx = pd.concat([fx, fresh]).drop_duplicates("fecha", keep="last").sort_values("fecha")
-        storage.write_parquet(fx.reset_index(drop=True), FX)
-    except Exception as error:  # el BCRP a veces no responde: se usa lo último guardado
-        if fx.empty:
-            raise
-        log.warning("BCRP no disponible (%s); se usa el tipo de cambio guardado", error)
+        fx = fx.reset_index(drop=True)
+        storage.write_parquet(fx, FX)
     return fx
 
 
-def refresh_context(storage: Storage) -> None:
-    """Series de contexto: alquiler/m² del BCRP (trimestral) y ENAHO (anual)."""
+CONTEXT_SOURCES = ("bcrp", "enaho")
+
+
+def refresh_context(storage: Storage, sources: tuple[str, ...] = CONTEXT_SOURCES) -> list[str]:
+    """Series de contexto: alquiler/m² del BCRP (trimestral) y ENAHO (anual).
+
+    Devuelve las fuentes que fallaron, para que el job termine en error en vez de marcarse
+    como completo sin haber guardado nada. Un error del bucket se propaga tal cual.
+    """
     from .sources import bcrp, enaho
 
-    try:
-        storage.write_parquet(bcrp.rent_m2_by_district(), "silver/bcrp_alquiler_m2.parquet")
-    except Exception as error:
-        log.warning("No se pudo actualizar la serie del BCRP: %s", error)
-    current = storage.read_parquet_or_empty("silver/enaho_alquileres.parquet")
-    have = set(current["anio"].unique()) if len(current) else set()
-    missing = [y for y in enaho.YEAR_CODES if y not in have]
-    if missing:
+    failed: list[str] = []
+    if "bcrp" in sources:
         try:
-            fresh = enaho.rentals(missing)
-            merged = pd.concat([current, fresh], ignore_index=True)
-            storage.write_parquet(merged, "silver/enaho_alquileres.parquet")
+            series = bcrp.rent_m2_by_district()
         except Exception as error:
-            log.warning("No se pudo actualizar la ENAHO: %s", error)
+            log.error("No se pudo descargar la serie del BCRP: %s", error)
+            failed.append("bcrp")
+        else:
+            storage.write_parquet(series, "silver/bcrp_alquiler_m2.parquet")
+    if "enaho" in sources:
+        key = "silver/enaho_alquileres.parquet"
+        current = storage.read_parquet_or_empty(key)
+        have = set(current["anio"].unique()) if len(current) else set()
+        for year in [y for y in enaho.YEAR_CODES if y not in have]:
+            # Año por año y guardando cada uno: si se corta 2021, 2014-2020 ya quedan guardados.
+            try:
+                fresh = enaho.rentals([year])
+            except Exception as error:
+                log.error("No se pudo descargar la ENAHO %d: %s", year, error)
+                failed.append(f"enaho {year}")
+                continue
+            current = pd.concat([current, fresh], ignore_index=True) if len(current) else fresh
+            storage.write_parquet(current, key)
+    return failed
 
 
 def run_weekly(settings: Settings, raw: pd.DataFrame | None = None,
                fx: pd.DataFrame | None = None, max_pages: int | None = None,
                force_retrain: str | None = None) -> dict:
     storage = Storage(settings)
+    # Antes del try: si el bucket no acepta escrituras tampoco se podría guardar el resumen.
+    storage.check_access()
     now = datetime.now(UTC)
     summary: dict = {"inicio": now.isoformat(timespec="seconds"), "estado": "en curso"}
     try:

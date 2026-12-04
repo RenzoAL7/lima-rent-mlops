@@ -20,6 +20,7 @@ import httpx
 import pandas as pd
 
 from ..config import Settings
+from .http import get_with_retries
 
 log = logging.getLogger(__name__)
 SITE = "https://www.infocasas.com.pe"
@@ -135,18 +136,4 @@ def scrape(settings: Settings, max_pages: int | None = None) -> pd.DataFrame:
 
 
 def _get_with_retries(client: httpx.Client, url: str, attempts: int = 4) -> str:
-    for attempt in range(1, attempts + 1):
-        try:
-            response = client.get(url)
-            if response.status_code in (429, 500, 502, 503, 504):
-                raise httpx.HTTPStatusError("reintentable", request=response.request,
-                                            response=response)
-            response.raise_for_status()
-            return response.text
-        except (httpx.TransportError, httpx.HTTPStatusError) as error:
-            if attempt == attempts:
-                raise
-            wait = 15 * attempt
-            log.warning("Fallo %s (%s); reintento en %ds", url, error, wait)
-            time.sleep(wait)
-    raise RuntimeError("inalcanzable")
+    return get_with_retries(client, url, attempts).text
