@@ -8,6 +8,9 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/venv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
+# Con SOURCE_DATE_EPOCH (lo fija el workflow) los .pyc se validan por hash y no guardan la hora
+# de extracción: dos construcciones del mismo uv.lock dan la misma capa, byte a byte.
+ARG SOURCE_DATE_EPOCH
 # Solo las dependencias del extra "tracking": el servidor no necesita el código del proyecto.
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project --extra tracking
@@ -16,6 +19,7 @@ RUN --mount=type=bind,source=docker/podar-venv.sh,target=/podar-venv.sh \
     sh /podar-venv.sh /opt/venv
 
 FROM python:3.12-slim-bookworm
+ARG SOURCE_DATE_EPOCH
 RUN useradd --uid 1000 --no-create-home --home-dir /tmp app
 COPY --link --from=build /opt/venv /opt/venv
 # OCI Object Storage (API S3): estilo "path" y sin los checksums nuevos de boto3.
@@ -35,7 +39,6 @@ CMD ["sh", "-c", "exec mlflow server --host 0.0.0.0 --port 5000 --workers 1 \
      --backend-store-uri \"$MLFLOW_BACKEND_STORE_URI\" \
      --artifacts-destination \"$MLFLOW_ARTIFACTS_DESTINATION\" --serve-artifacts \
      --allowed-hosts \"$MLFLOW_ALLOWED_HOSTS\""]
-# Al final: el commit cambia en cada construcción y no debe invalidar las capas de arriba.
-ARG VCS_REF=dev
-LABEL org.opencontainers.image.source=https://github.com/RenzoAL7/lima-rent-mlops \
-      org.opencontainers.image.revision=$VCS_REF
+# Sin la etiqueta del commit: cambiaba el digest en cada push y reiniciaba pods sin cambios.
+# El commit queda en la atestación de procedencia y en el tag sha-<commit> de GHCR.
+LABEL org.opencontainers.image.source=https://github.com/RenzoAL7/lima-rent-mlops
