@@ -112,13 +112,20 @@ curl https://lima-rent.renzoaguilar.dev/api/sitio   # el resumen que muestra el 
 
 ## Operación
 
-- **MLflow** no se expone a internet:
+- **MLflow** no se expone a internet. Desde la VM:
 
   ```bash
   kubectl -n lima-rent port-forward svc/lima-rent-mlflow 5000:5000
   ```
 
-  Luego abre http://localhost:5000.
+  Luego abre http://localhost:5000. Desde tu Mac, con el bastión abierto, el túnel usa el
+  puerto local 5001 porque el Receptor AirPlay ocupa el 5000 (MLflow acepta los dos hosts):
+
+  ```bash
+  ssh -L 5001:localhost:5000 OCI_VM 'kubectl -n lima-rent port-forward svc/lima-rent-mlflow 5000:5000'
+  ```
+
+  Luego abre http://localhost:5001.
 
 - **Forzar un reentrenamiento:** crea un Job desde el CronJob y agrégale la variable `FORCE_RETRAIN` con la razón, que queda registrada en MLflow y en el historial:
 
