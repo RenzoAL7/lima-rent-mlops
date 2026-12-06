@@ -54,7 +54,9 @@ jobs:
           print(s.get("estado") or "sin-corridas", 999 if dias is None else int(dias))
           print((s.get("error") or "")[:300])
           ' 2>/dev/null || printf 'ilegible 999\n/api/status no devolvió JSON: %s\n' "${estado:0:200}")
-          { read -r corrida dias; IFS= read -r error; } <<< "$resumen"
+          # $(...) quita los saltos de línea finales: sin error queda una sola línea y el
+          # segundo read devuelve 1, lo que con bash -e tumbaría el paso.
+          { read -r corrida dias; IFS= read -r error || true; } <<< "$resumen"
           [ "$corrida" = ok ] || falla "La última corrida del pipeline terminó en '$corrida'${error:+: \`$error\`}. Revisa el CronJob lima-rent-weekly."
           [ "${dias%.*}" -le "$MAX_DIAS" ] || falla "La última corrida tiene $dias días. ¿Se suspendió el CronJob?"
 
