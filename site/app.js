@@ -66,9 +66,14 @@ function setupTheme() {
 }
 
 // ----- Portada -----
+// Con menos avisos nuevos que estos, la mediana de la semana depende de unos pocos departamentos.
+// Es el mismo mínimo que exige el pipeline para reentrenar (MIN_NEW_LISTINGS).
+const MIN_NEW_LISTINGS = 30;
+
 function weeklyChange(weeks) {
-  if (weeks.length < 2) return "";
-  const [prev, last] = weeks.slice(-2);
+  // La primera semana es la carga inicial: trae todo el portal, no solo avisos nuevos.
+  const [prev, last] = weeks.slice(1).slice(-2);
+  if (!last || Math.min(prev.avisos_nuevos, last.avisos_nuevos) < MIN_NEW_LISTINGS) return "";
   const change = last.mediana_m2_pen / prev.mediana_m2_pen - 1;
   if (Math.abs(change) < 0.01) return " El m² de los avisos nuevos se mantuvo frente a la semana anterior.";
   const verb = change > 0 ? "subió" : "bajó";
