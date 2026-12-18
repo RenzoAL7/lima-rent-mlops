@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Imagen para compartir (site/og.png y site/og-en.png, 1200 × 630). Los buscadores y las redes
+     no ejecutan JavaScript: la imagen es fija, por eso las cifras llevan su mes. Para
+     actualizarla, cambia DATOS con los de /api/sitio y corre (necesita internet por las fuentes):
+       scripts/generar-og.sh -->
+<html lang="es"><meta charset="utf-8"><title>Lima Rent</title><style>
+@font-face{font-family:Archivo;font-weight:100 900;src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@5/files/archivo-latin-wght-normal.woff2)}
+@font-face{font-family:Plex;font-weight:500;src:url(https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/files/ibm-plex-mono-latin-500-normal.woff2)}
+@font-face{font-family:Plex;font-weight:600;src:url(https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/files/ibm-plex-mono-latin-600-normal.woff2)}
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;background:#12171e;color:#e9edf2;font-family:Archivo;position:relative;overflow:hidden}
+.l{position:absolute;left:72px;top:64px;width:650px}
+.brand{display:flex;align-items:center;gap:15px;font-size:30px;font-weight:700;letter-spacing:-.02em;height:34px}
+.brand i{width:16px;height:34px;background:#2dd4bf}
+h1{margin-top:44px;font-size:64px;line-height:63px;font-weight:800;letter-spacing:-.03em;white-space:pre-line}
+p{margin-top:24px;font-size:25px;line-height:32px;color:#a3aebc;letter-spacing:-.01em;white-space:pre-line}
+.k{display:flex;gap:32px;margin-top:38px}
+.k b{display:block;font-size:33px;line-height:38px;font-weight:700;letter-spacing:-.01em}
+.k span{font:500 19px/26px Plex;color:#c6cfda}
+.r{position:absolute;left:768px;top:149px;width:360px;background:#0a0d11;border:1px solid #2a313b;padding:24px 24px 26px;font:500 17px/24px Plex}
+.c{color:#7d8896;margin-bottom:14px}
+.row{margin-top:11px}.row div{display:flex;justify-content:space-between}.row b{color:#5eead4;font-weight:600}
+.row i{display:block;height:12px;margin-top:3px;background:#2dd4bf}
+</style>
+<div class="l"><div class="brand"><i></i>Lima Rent</div><h1 id="titulo"></h1><p id="bajada"></p><div class="k" id="cifras"></div></div>
+<div class="r"><div class="c" id="unidad"></div><div id="barras"></div></div>
+<script>
+// Mediana de S/ por m² al mes en los cinco distritos más caros, según /api/sitio (2026-12-14).
+const DATOS = [["Barranco", 43.5], ["San Isidro", 37.1], ["Miraflores", 36.7], ["Surquillo", 35.0], ["Jesús María", 34.9]];
+const TEXTOS = {
+  es: {
+    titulo: "¿Cuánto cuesta\nalquilar un depa\nen Lima?",
+    bajada: "Precios por distrito y un modelo que estima\ncuánto debería costar tu depa.",
+    cifras: [["3,900+", "avisos"], ["Cada lunes", "datos nuevos"], ["ML", "rango de precios"]],
+    unidad: "-- S/ por m² al mes, dic 2026",
+  },
+  en: {
+    titulo: "How much does\nit cost to rent\nin Lima?",
+    bajada: "Apartment rents by district, and a model that\nestimates what yours should cost.",
+    cifras: [["3,900+", "listings"], ["Every Monday", "new data"], ["ML", "price range"]],
+    unidad: "-- S/ per m² a month, Dec 2026",
+  },
+};
+const t = TEXTOS[location.hash === "#en" ? "en" : "es"];
+for (const id of ["titulo", "bajada", "unidad"]) document.getElementById(id).textContent = t[id];
+document.getElementById("cifras").innerHTML = t.cifras.map(([n, texto]) => `<div><b>${n}</b><span>${texto}</span></div>`).join("");
+document.getElementById("barras").innerHTML = DATOS.map(([n, v]) =>
+  `<div class="row"><div><span>${n}</span><b>${v.toFixed(1)}</b></div><i style="width:${v / DATOS[0][1] * 100}%"></i></div>`).join("");
+</script></html>

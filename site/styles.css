@@ -42,6 +42,7 @@ nav a:hover { text-decoration: underline; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--field-line); border-radius: 2px; background: var(--field); color: var(--ink); }
 .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn.gh svg { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+.icon-btn.lang { font-size: 14px; font-weight: 600; text-decoration: none; }
 .icon-btn .icon-claro { display: none; }
 :root[data-theme="oscuro"] .icon-btn .icon-claro { display: block; }
 :root[data-theme="oscuro"] .icon-btn .icon-oscuro { display: none; }
