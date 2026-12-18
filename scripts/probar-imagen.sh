@@ -79,7 +79,13 @@ case "$NOMBRE" in
     espera http://127.0.0.1:8088/healthz
     # La página carga su JS y sale con la CSP estricta (app.js no usa estilos en línea).
     curl -fsS http://127.0.0.1:8088/ | grep -q 'src="app.js"'
+    curl -fsS http://127.0.0.1:8088/en/ | grep -q 'src="/app.js"'
     curl -fsS -o /dev/null http://127.0.0.1:8088/app.js
+    curl -fsS -o /dev/null http://127.0.0.1:8088/textos.js
+    # Sin estas imágenes, LinkedIn y WhatsApp muestran el enlace sin miniatura.
+    for img in og.png og-en.png; do
+      curl -fsSI "http://127.0.0.1:8088/$img" | grep -qi '^content-type: image/png'
+    done
     curl -fsSI http://127.0.0.1:8088/ | grep -qi "^content-security-policy: default-src 'none'"
     sigue_vivo
     ;;

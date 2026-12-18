@@ -7,12 +7,22 @@
   <meta name="description" content="El alquiler de departamentos en Lima, semana a semana: precio por distrito y por m², y un modelo que estima cuánto debería costar un depa. Con datos públicos y el modelo vigilado cada lunes.">
   <meta name="color-scheme" content="light dark">
   <link rel="canonical" href="https://lima-rent.renzoaguilar.dev/">
+  <link rel="alternate" hreflang="es" href="https://lima-rent.renzoaguilar.dev/">
+  <link rel="alternate" hreflang="en" href="https://lima-rent.renzoaguilar.dev/en/">
+  <link rel="alternate" hreflang="x-default" href="https://lima-rent.renzoaguilar.dev/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Lima Rent">
   <meta property="og:title" content="Lima Rent · ¿Cuánto cuesta alquilar un depa en Lima?">
   <meta property="og:description" content="Precio de alquiler por distrito y por m², actualizado cada lunes, y un modelo que estima cuánto debería costar un depa.">
   <meta property="og:url" content="https://lima-rent.renzoaguilar.dev/">
+  <meta property="og:image" content="https://lima-rent.renzoaguilar.dev/og.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Lima Rent: ¿Cuánto cuesta alquilar un depa en Lima? Precio por m² en los cinco distritos más caros.">
   <meta property="og:locale" content="es_PE">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <script src="theme.js"></script>
   <link rel="preload" href="/api/sitio" as="fetch" crossorigin>
@@ -32,6 +42,7 @@
         <a href="/mlops/">Panel MLOps</a>
       </nav>
       <div class="tools">
+        <a class="icon-btn lang" id="idioma" href="en/" hreflang="en" aria-label="Eng: ver la página en inglés" title="Ver la página en inglés">Eng</a>
         <!-- Un solo botón: la luna en el tema claro y el sol en el oscuro. -->
         <button type="button" class="icon-btn" id="tema" aria-label="Cambiar a tema oscuro">
           <svg class="icon-oscuro" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>

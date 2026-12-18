@@ -17,7 +17,7 @@ Todo corre en la capa gratuita de Oracle Cloud.
 
 ## Qué hace
 
-**El sitio público** (`/`) es una página estática que responde la pregunta de fondo: cuánto cuesta alquilar un depa en Lima. Muestra la mediana por número de dormitorios, tres hallazgos escritos a partir de los números de la semana, el precio por m² de cada distrito frente a la referencia del BCRP, el predictor y qué tan bien acierta el modelo. La pipeline publica cada lunes un resumen con solo agregados (`site/resumen.json`, servido en `/api/sitio`), así que el sitio nunca muestra avisos individuales.
+**El sitio público** (`/`) es una página estática que responde la pregunta de fondo: cuánto cuesta alquilar un depa en Lima. Muestra la mediana por número de dormitorios, tres hallazgos escritos a partir de los números de la semana, el precio por m² de cada distrito frente a la referencia del BCRP, el predictor y qué tan bien acierta el modelo. La pipeline publica cada lunes un resumen con solo agregados (`site/resumen.json`, servido en `/api/sitio`), así que el sitio nunca muestra avisos individuales. Está en español (`/`) y en inglés (`/en/`), cada página con su propia vista previa para redes.
 
 **El panel MLOps** (`/mlops/`, Streamlit) es la vista técnica:
 
@@ -127,6 +127,12 @@ make sitio                                      # http://127.0.0.1:8000
 make sitio DATOS=data/demo/site/resumen.json    # /api/sitio desde un resumen generado con `lima-rent publish`
 ```
 
+La miniatura que muestran LinkedIn o WhatsApp al compartir el enlace es una imagen fija por idioma. Para actualizar sus cifras, edita `DATOS` y el mes en `scripts/og.html` y vuelve a generarlas:
+
+```bash
+scripts/generar-og.sh                           # site/og.png y site/og-en.png
+```
+
 Contra datos reales (scraping de Infocasas, lento a propósito):
 
 ```bash
@@ -149,12 +155,12 @@ src/lima_rent_mlops/
   dashboard/      app.py + pages/ (Streamlit)
   publish.py      resumen semanal del sitio (solo agregados)
   pipeline.py     la corrida semanal · cli.py (`lima-rent`) · storage.py (local o S3)
-site/             sitio público: index.html · app.js · styles.css (sin frameworks)
+site/             sitio público: index.html · en/index.html · app.js · textos.js (es/en) · styles.css
 docker/           un Dockerfile por imagen (arm64, multi-stage)
 deploy/compose/   sistema completo en local
 deploy/k3s/       base + overlay prod (kustomize)
 deploy/argocd/    Application para K3s-Cortex
-scripts/          promote.py (GitOps) · crear-secretos.sh · sitio-local.py
+scripts/          promote.py (GitOps) · crear-secretos.sh · sitio-local.py · generar-og.sh
 docs/             datos.md · despliegue.md
 ```
 
