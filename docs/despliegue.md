@@ -14,6 +14,8 @@ Lima Rent MLOps corre en el clúster [K3s-Cortex](https://github.com/RenzoAL7/K3
    - **Sin la etiqueta del commit en la imagen**, porque cambiaba el digest en cada push. El commit queda en el tag `sha-<commit>` y en la atestación de procedencia.
    - **Se fija el manifiesto arm64, no el índice.** El índice incluye la atestación, que cambia en cada commit.
 4. El job `promote` ejecuta `scripts/promote.py`, que copia `deploy/k3s` a `apps/lima-rent-mlops` en K3s-Cortex y fija los digests de las cinco imágenes en el overlay `prod`. Después hace un commit directo en `main` de Cortex.
+   - **La base de Cortex se reemplaza entera: los cambios van en `deploy/k3s/base` de este repo.** Lo que se edite solo en Cortex se pierde en la siguiente promoción, como pasó el 2026-12-14 con Pod Security y el Postgres. Para que no se repita, `promote.py` deja en `apps/lima-rent-mlops/base.sha256` la huella de cada archivo que copió. Si en la siguiente promoción algún archivo cambió en Cortex y ese cambio no está en este repo, se niega a seguir y dice cuál es. Para destrabarla, lleva el cambio a `deploy/k3s/base` o, si se puede descartar, borra `base.sha256` en Cortex.
+   - En CI, `tests/test_manifiestos.py` renderiza el overlay y exige que cada pod cumpla Pod Security `restricted` (el namespace lo aplica) y que las imágenes de terceros vayan por digest.
 5. El webhook de GitHub avisa a Argo CD, que sincroniza en segundos. Para revertir, se revierte ese commit en K3s-Cortex.
 
 Un **modelo nuevo no necesita despliegue**. El CronJob lo exporta a `models/champion/` en el bucket y la API lo recarga en menos de 5 minutos (`MODEL_RELOAD_SECONDS`).
