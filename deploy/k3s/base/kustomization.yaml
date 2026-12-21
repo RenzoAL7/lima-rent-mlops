@@ -1,8 +1,12 @@
+# scripts/promote.py copia esta base entera a K3s-Cortex (apps/lima-rent-mlops/base) en cada
+# despliegue y borra lo que había allá. Todo cambio va aquí: lo que se edite solo en Cortex se
+# pierde en la siguiente promoción (pasó el 2026-12-14 con Pod Security y el Postgres).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: lima-rent
 resources:
   - namespace.yaml
+  - panel-estado.yaml
   - config.yaml
   - postgres.yaml
   - mlflow.yaml
