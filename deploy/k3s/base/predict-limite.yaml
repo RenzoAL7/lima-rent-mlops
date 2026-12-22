@@ -24,6 +24,8 @@ spec:
       ipStrategy:
         # https://www.cloudflare.com/ips-v4 (2026-12-21). Solo IPv4: el balanceador no tiene
         # IPv6. Si Cloudflare suma un rango y falta aquí, sus visitantes comparten un límite.
+        # El balanceador solo acepta estos mismos rangos: un cambio va en los dos sitios
+        # (docs/despliegue.md, paso 6). monitor.yml avisa si Cloudflare cambia la lista.
         excludedIPs:
           - 173.245.48.0/20
           - 103.21.244.0/22
