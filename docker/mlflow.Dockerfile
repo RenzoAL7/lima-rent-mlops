@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 # Servidor de MLflow (tracking + registry). Imagen propia para garantizar arm64.
-FROM ghcr.io/astral-sh/uv:0.12.18 AS uv
+FROM ghcr.io/astral-sh/uv:0.12.18@sha256:3adc3706091ce7c2fe595e669628caedd6d951551b92b258b7e7dbe06d9440bc AS uv
 
-FROM python:3.12-slim-bookworm AS build
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS build
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/venv
@@ -21,7 +21,7 @@ RUN --mount=type=bind,source=docker/podar-venv.sh,target=/podar-venv.sh \
 RUN PYTHONHASHSEED=0 /opt/venv/bin/python -m compileall -q -f --invalidation-mode checked-hash \
     /opt/venv/lib
 
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 ARG SOURCE_DATE_EPOCH
 RUN useradd --uid 1000 --no-create-home --home-dir /tmp app
 COPY --link --from=build /opt/venv /opt/venv
