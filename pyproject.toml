@@ -2,7 +2,7 @@
 name = "lima-rent-mlops"
 version = "0.1.0"
 description = "Predicción de alquileres de departamentos en Lima con monitoreo de drift y reentrenamiento automático"
-readme = "README.md"
+# Sin readme: quedaría en los metadatos del paquete y editarlo cambiaría las imágenes.
 authors = [
     { name = "Renzo Aguilar Luna", email = "renzo07aguilar@gmail.com" }
 ]
