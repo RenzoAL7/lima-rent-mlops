@@ -76,6 +76,26 @@ const es = {
   demasiadasConsultas: "El predictor recibió muchas consultas seguidas. Espera un minuto y vuelve a intentarlo.",
   predictorCaido: "El predictor no está disponible ahora mismo. Vuelve a intentarlo en unos minutos.",
   errorEstimar: (message) => `No se pudo estimar: ${message}`,
+
+  flujo: {
+    alt: "Diagrama animado: cada lunes un CronJob lee los avisos de Infocasas, los limpia y examina con ellos al modelo vigente. " +
+      "Si el mercado cambió o el error sube, se entrena un modelo nuevo, que reemplaza al vigente solo si es mejor. El resultado llega a este sitio.",
+    nodos: {
+      1: ["Infocasas", "avisos de alquiler"],
+      2: ["CronJob", "lunes 6:00"],
+      3: ["Limpieza", "Pandera + Parquet"],
+      4: ["Examen", "error real + drift"],
+      5: ["Modelo nuevo", "LightGBM + MLflow"],
+      6: ["Este sitio", "FastAPI + Nginx"],
+    },
+    descartados: "avisos descartados",
+    siCambia: ["si el mercado cambió", "o el error sube"],
+    siMejora: ["solo si", "es mejor"],
+    semanaIgual: ["Un lunes sin cambios", "El modelo acierta con los avisos nuevos:", "sigue el mismo."],
+    semanaCambio: ["Un lunes con cambios", "El mercado ya no es el mismo: se entrena", "otro modelo y queda el que acierte más."],
+    pausar: "Pausar",
+    animar: "Animar",
+  },
 };
 
 // El pipeline escribe en español por qué reentrenó (pipeline.py); aquí se traducen sus motivos fijos.
@@ -149,6 +169,26 @@ const en = {
   predictorCaido: "The predictor is not available right now. Please try again in a few minutes.",
   // La API explica sus errores en español: aquí no se muestran.
   errorEstimar: () => "The rent could not be estimated. Check the values or try again in a few minutes.",
+
+  flujo: {
+    alt: "Animated diagram: every Monday a CronJob reads the Infocasas listings, cleans them and uses them to test the current model. " +
+      "If the market changed or the error goes up, a new model is trained, and it replaces the current one only if it is better. The result reaches this site.",
+    nodos: {
+      1: ["Infocasas", "rental listings"],
+      2: ["CronJob", "Mondays 6 am"],
+      3: ["Cleaning", "Pandera + Parquet"],
+      4: ["Exam", "real error + drift"],
+      5: ["New model", "LightGBM + MLflow"],
+      6: ["This site", "FastAPI + Nginx"],
+    },
+    descartados: "dropped listings",
+    siCambia: ["if the market changed", "or the error goes up"],
+    siMejora: ["only if", "better"],
+    semanaIgual: ["A Monday with no changes", "The model gets the new listings right:", "it stays."],
+    semanaCambio: ["A Monday with changes", "The market has moved: another model is", "trained and the more accurate one stays."],
+    pausar: "Pause",
+    animar: "Play",
+  },
 };
 
 export const t = EN ? en : es;
