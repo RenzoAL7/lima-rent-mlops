@@ -155,7 +155,7 @@ src/lima_rent_mlops/
   dashboard/      app.py + pages/ (Streamlit)
   publish.py      resumen semanal del sitio (solo agregados)
   pipeline.py     la corrida semanal · cli.py (`lima-rent`) · storage.py (local o S3)
-site/             sitio público: index.html · en/index.html · app.js · textos.js (es/en) · styles.css
+site/             sitio público: index.html · en/index.html · app.js · flujo.js (diagrama animado) · textos.js (es/en) · styles.css
 docker/           un Dockerfile por imagen (arm64, multi-stage)
 deploy/compose/   sistema completo en local
 deploy/k3s/       base + overlay prod (kustomize)

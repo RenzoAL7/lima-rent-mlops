@@ -3,6 +3,7 @@
 // nunca se interpreta como HTML. Los hallazgos se escriben a partir de los números, así que
 // siguen siendo ciertos cuando los datos cambian. Las frases, en español e inglés, están en textos.js.
 
+import { setupFlow } from "./flujo.js";
 import { num, num1, pct, soles, solesM2, t } from "./textos.js";
 
 const FIELDS = ["distrito", "area_m2", "dormitorios", "banos", "cocheras", "piso", "precio_publicado"];
@@ -266,6 +267,7 @@ async function setupPredictor() {
 async function main() {
   setupTheme();
   setupLanguage();
+  setupFlow();
   setupPredictor();
   try {
     const data = await getJSON("/api/sitio");

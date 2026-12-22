@@ -32,11 +32,11 @@ jobs:
         # reentrenamiento. Mismo comando que corre el CronJob en el clúster.
         run: make smoke
       - name: Sitio público
-        # El JS del sitio no pasa por un bundler: basta con que se pueda leer. app.js y textos.js
+        # El JS del sitio no pasa por un bundler: basta con que se pueda leer. Salvo theme.js,
         # son módulos: se leen por stdin para que Node acepte import y export.
         run: |
           node --check site/theme.js
-          for f in app textos; do node --input-type=module --check < "site/$f.js"; done
+          for f in app flujo logos textos; do node --input-type=module --check < "site/$f.js"; done
       - name: Renderizar manifiestos y compose
         run: |
           make render

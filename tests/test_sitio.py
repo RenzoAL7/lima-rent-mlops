@@ -54,3 +54,13 @@ def test_los_textos_tienen_las_mismas_claves():
         body = re.search(rf"^const {lang} = \{{\n(.*?)^\}};", source, re.S | re.M)[1]
         return re.findall(r"^  (\w+):", body, re.M)
     assert keys("es") == keys("en") and len(keys("es")) > 30
+
+
+def test_el_diagrama_numera_los_mismos_pasos_que_la_pagina():
+    # flujo.js dibuja los nodos 1 a 6 con los nombres de textos.js; debajo, la página los explica.
+    source = (SITE / "textos.js").read_text(encoding="utf-8")
+    for lang in PAGES:
+        body = re.search(rf"^const {lang} = \{{\n(.*?)^\}};", source, re.S | re.M)[1]
+        nodes = re.findall(r'^      \d: \["([^"]+)"', body, re.M)
+        steps = re.search(r'<ol class="steps">(.*?)</ol>', read(lang), re.S)[1]
+        assert nodes == re.findall(r"<li><b>([^<]+)</b>", steps) and len(nodes) == 6

@@ -115,12 +115,20 @@
 
       <section id="como-funciona" aria-labelledby="como-titulo">
         <h2 id="como-titulo">How it works</h2>
+        <figure class="flujo" id="flujo" hidden>
+          <div id="flujo-lienzo"></div>
+          <figcaption>
+            <span>Each dot is a group of listings: gray when just read, green once clean, and orange when another model has to be trained.</span>
+            <button type="button" id="flujo-pausa"></button>
+          </figcaption>
+        </figure>
         <ol class="steps">
-          <li><b>Every Monday</b> the pipeline reads the Lima apartment rental listings published on Infocasas, slowly and respecting its robots.txt. Only numbers and location are stored: never texts, photos or advertiser details.</li>
-          <li><b>Cleaning.</b> Listings with no price, outside Lima or with impossible values are dropped, and prices in US dollars are converted to soles at that day's exchange rate.</li>
-          <li><b>Exam.</b> Before any retraining, the current model predicts the new listings, which it has never seen. That measures its real error.</li>
-          <li><b>Drift.</b> Each variable is compared with the data the model was trained on. If the market changed or the error goes up, a new model is trained.</li>
-          <li><b>Promotion.</b> The new model only replaces the current one if it is more accurate on the same listings. The API loads it within minutes, with no redeploy.</li>
+          <li><b>Infocasas</b><span>Apartment rental listings in Lima. Only numbers and location are stored: never texts, photos or advertiser details.</span></li>
+          <li><b>CronJob</b><span>Every Monday Kubernetes runs all the steps. Listings are read slowly and respecting the portal's robots.txt.</span></li>
+          <li><b>Cleaning</b><span>Listings with no price, outside Lima or with impossible values are dropped, and prices in US dollars are converted to soles at that day's exchange rate.</span></li>
+          <li><b>Exam</b><span>Before any retraining, the current model predicts the new listings, which it has never seen: that measures its real error. Each variable is also compared with the data it was trained on (drift).</span></li>
+          <li><b>New model</b><span>Trained if the market changed or the error goes up. It only replaces the current one if it is more accurate on the same listings.</span></li>
+          <li><b>This site</b><span>The API loads the current model and the weekly summary within minutes, with no redeploy.</span></li>
         </ol>
         <h3>Sources</h3>
         <ul class="plain">

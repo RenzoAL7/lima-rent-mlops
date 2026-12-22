@@ -115,12 +115,20 @@
 
       <section id="como-funciona" aria-labelledby="como-titulo">
         <h2 id="como-titulo">Cómo funciona</h2>
+        <figure class="flujo" id="flujo" hidden>
+          <div id="flujo-lienzo"></div>
+          <figcaption>
+            <span>Cada punto es un grupo de avisos: gris recién leído, verde ya limpio y naranja cuando hace falta entrenar otro modelo.</span>
+            <button type="button" id="flujo-pausa"></button>
+          </figcaption>
+        </figure>
         <ol class="steps">
-          <li><b>Cada lunes</b> se leen los avisos de alquiler de departamentos en Lima publicados en Infocasas, despacio y respetando su robots.txt. Solo se guardan números y ubicación: nunca textos, fotos ni datos del anunciante.</li>
-          <li><b>Limpieza.</b> Se descartan avisos sin precio, fuera de Lima o con valores imposibles, y los precios en dólares pasan a soles con el tipo de cambio del día.</li>
-          <li><b>Examen.</b> Antes de reentrenar, el modelo vigente predice los avisos nuevos, que nunca vio. Así se mide su error real.</li>
-          <li><b>Drift.</b> Se compara cada variable con los datos con los que se entrenó el modelo. Si el mercado cambió o el error sube, se entrena un modelo nuevo.</li>
-          <li><b>Promoción.</b> El modelo nuevo solo reemplaza al vigente si acierta mejor sobre los mismos avisos. La API lo carga en minutos, sin redesplegar.</li>
+          <li><b>Infocasas</b><span>Los avisos de alquiler de departamentos en Lima. Solo se guardan números y ubicación: nunca textos, fotos ni datos del anunciante.</span></li>
+          <li><b>CronJob</b><span>Cada lunes Kubernetes ejecuta todos los pasos. Los avisos se leen despacio y respetando el robots.txt del portal.</span></li>
+          <li><b>Limpieza</b><span>Se descartan avisos sin precio, fuera de Lima o con valores imposibles, y los precios en dólares pasan a soles con el tipo de cambio del día.</span></li>
+          <li><b>Examen</b><span>Antes de reentrenar, el modelo vigente predice los avisos nuevos, que nunca vio: así se mide su error real. También se compara cada variable con los datos con los que se entrenó (drift).</span></li>
+          <li><b>Modelo nuevo</b><span>Se entrena si el mercado cambió o el error sube. Solo reemplaza al vigente si acierta mejor sobre los mismos avisos.</span></li>
+          <li><b>Este sitio</b><span>La API carga el modelo vigente y el resumen de la semana en minutos, sin redesplegar.</span></li>
         </ol>
         <h3>Fuentes</h3>
         <ul class="plain">
