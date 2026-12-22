@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # API de predicción. Solo arm64: se construye en el Mac (Apple Silicon) o en un runner ARM.
-FROM ghcr.io/astral-sh/uv:0.12.18@sha256:3adc3706091ce7c2fe595e669628caedd6d951551b92b258b7e7dbe06d9440bc AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # Etapa 1: dependencias. Solo se reconstruye cuando cambia uv.lock; la caché de uv vive en un
 # mount y no llega a la imagen.

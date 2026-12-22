@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Dashboard Lima Rent MLOps (Streamlit). Solo arm64. Mismas etapas que api.Dockerfile.
-FROM ghcr.io/astral-sh/uv:0.12.18@sha256:3adc3706091ce7c2fe595e669628caedd6d951551b92b258b7e7dbe06d9440bc AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS deps
 COPY --from=uv /uv /usr/local/bin/uv
