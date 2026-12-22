@@ -44,7 +44,7 @@ Las `NetworkPolicy` permiten solo estos caminos:
 - El dashboard recibe tráfico solo de Traefik.
 - El sitio recibe tráfico solo de Traefik. No habla con la API: es el navegador el que pide `/api/sitio` y `/api/predict`.
 
-`/api/predict` tiene un límite por visitante de 30 peticiones por minuto, con ráfagas de 20 (`deploy/k3s/base/predict-limite.yaml`). Lo aplica Traefik, que responde 429 con `Retry-After` sin llegar a la API. Reconoce al visitante por la primera IP de `X-Forwarded-For`, de derecha a izquierda, que no sea de Cloudflare: así no sirve inventar esa cabecera ni entrar directo al balanceador. Los rangos salen de https://www.cloudflare.com/ips-v4 y hay que actualizarlos si Cloudflare agrega uno. Además, la ruta entera tiene un techo de 10 por segundo, con ráfagas de 40, porque con IPv6 un visitante puede cambiar de dirección en cada petición.
+`/api/predict` tiene un límite por visitante de 30 peticiones por minuto, con ráfagas de 20 (`deploy/k3s/base/predict-limite.yaml`). Lo aplica Traefik, que responde 429 con `Retry-After` sin llegar a la API. Reconoce al visitante por la primera IP de `X-Forwarded-For`, de derecha a izquierda, que no sea de Cloudflare: así no sirve inventar esa cabecera. Los rangos salen de https://www.cloudflare.com/ips-v4 y son los mismos que acepta el balanceador (paso 6). Además, la ruta entera tiene un techo de 10 por segundo, con ráfagas de 40, porque con IPv6 un visitante puede cambiar de dirección en cada petición.
 
 Todos los pods corren sin root (usuario 1000; el Nginx del sitio, 101), con raíz de solo lectura y sin token de la API de Kubernetes.
 
@@ -91,6 +91,22 @@ Un paquete nuevo, como `lima-rent-site`, nace privado. Para que el despliegue no
 ### 6. Dominio
 
 En Cloudflare, crea un registro `A` llamado `lima-rent` que apunte a la IP del balanceador de OCI, con el proxy activado. Usa el mismo modo SSL **Flexible** que el resto de `renzoaguilar.dev`: el balanceador solo reenvía el puerto 80 a Traefik. El Ingress responde solo al host `lima-rent.renzoaguilar.dev`, así que no interfiere con las rutas de los otros proyectos.
+
+**El balanceador solo acepta tráfico de Cloudflare** (desde el 2026-12-22). Entrar por la IP no responde, así que nadie se salta Cloudflare. Lo aplica el NSG `nsg-gitpath-lb-public` en OCI, con una regla por rango y puerto (80 y 443), y vale para todos los sitios del clúster: un dominio nuevo sin el proxy activado no abre. Estas reglas se crean a mano; no están en código.
+
+Si Cloudflare agrega un rango, `monitor.yml` abre un issue. Hay que sumarlo en `deploy/k3s/base/predict-limite.yaml` y en el NSG:
+
+```bash
+RANGO=203.0.113.0/24            # el que indica el issue
+NSG=ocid1.networksecuritygroup... # OCID de nsg-gitpath-lb-public
+oci network nsg rules add --nsg-id "$NSG" --security-rules "$(python3 -c '
+import json, sys
+print(json.dumps([{"direction": "INGRESS", "protocol": "6", "source": sys.argv[1], "sourceType": "CIDR_BLOCK",
+                   "description": "Cloudflare", "tcpOptions": {"destinationPortRange": {"min": p, "max": p}}}
+                  for p in (80, 443)]))' "$RANGO")"
+```
+
+Para volver a abrirlo a todos en una emergencia, el mismo comando con `RANGO=0.0.0.0/0`. Para quitar reglas, `oci network nsg rules list` da los id y `oci network nsg rules remove` los borra.
 
 ### 7. Primera corrida
 
@@ -150,5 +166,5 @@ curl https://lima-rent.renzoaguilar.dev/api/sitio   # el resumen que muestra el 
     | kubectl apply -f -
   ```
 
-- **Alertas:** `monitor.yml` revisa cada 3 horas el sitio, el panel MLOps, `/api/ready`, `/api/sitio`, una predicción de prueba y que la última corrida haya terminado bien y tenga como máximo 8 días. Si algo falla, abre o actualiza un issue (GitHub lo notifica por correo) y lo cierra cuando todo vuelve a responder.
+- **Alertas:** `monitor.yml` revisa cada 3 horas el sitio, el panel MLOps, `/api/ready`, `/api/sitio`, una predicción de prueba, que la última corrida haya terminado bien y tenga como máximo 8 días, y que los rangos de Cloudflare no hayan cambiado. Si algo falla, abre o actualiza un issue (GitHub lo notifica por correo) y lo cierra cuando todo vuelve a responder.
 - **Revertir un modelo:** en MLflow, mueve el alias `champion` a la versión anterior y copia sus archivos a `models/champion/`. El historial de decisiones está en `models/history.json` y en la página *Historial de modelos*.

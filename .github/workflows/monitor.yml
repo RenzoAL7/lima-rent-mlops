@@ -3,7 +3,8 @@ name: Monitor
 # Revisa el sitio público cada 3 horas. Si algo falla abre (o actualiza) un issue, que GitHub
 # notifica por correo; cuando todo vuelve a estar bien, lo cierra.
 # Es la alerta del sistema: el pipeline semanal deja su estado en /api/status y aquí se
-# comprueba que la última corrida terminó bien y no tiene más de MAX_DIAS.
+# comprueba que la última corrida terminó bien y no tiene más de MAX_DIAS. También avisa si cambian
+# los rangos de Cloudflare, los únicos que acepta el balanceador.
 on:
   schedule:
     - cron: "23 */3 * * *"
@@ -59,6 +60,24 @@ jobs:
           { read -r corrida dias; IFS= read -r error || true; } <<< "$resumen"
           [ "$corrida" = ok ] || falla "La última corrida del pipeline terminó en '$corrida'${error:+: \`$error\`}. Revisa el CronJob lima-rent-weekly."
           [ "${dias%.*}" -le "$MAX_DIAS" ] || falla "La última corrida tiene $dias días. ¿Se suspendió el CronJob?"
+
+          # El balanceador solo acepta los rangos de Cloudflare, que son los de predict-limite.yaml.
+          # Con un rango nuevo sin sumar, parte de los visitantes no podría entrar al sitio.
+          rangos() { grep -oE '[0-9]+(\.[0-9]+){3}/[0-9]+' | sort -u; }
+          manifiesto=deploy/k3s/base/predict-limite.yaml
+          publicados=$(curl -s --max-time 20 https://www.cloudflare.com/ips-v4 | rangos)
+          propios=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/$manifiesto" | rangos)
+          if [ -z "$propios" ]; then
+            falla "No se pudieron leer los rangos de Cloudflare en \`$manifiesto\`."
+          elif [ -z "$publicados" ]; then
+            # No es un problema del sitio: se vuelve a comprobar en 3 horas.
+            echo "::warning::Cloudflare no devolvió su lista de rangos."
+          else
+            nuevos=$(comm -13 <(echo "$propios") <(echo "$publicados") | xargs)
+            retirados=$(comm -23 <(echo "$propios") <(echo "$publicados") | xargs)
+            [ -z "$nuevos" ] || falla "Cloudflare agregó rangos: $nuevos. Súmalos al balanceador y a \`$manifiesto\` (docs/despliegue.md, paso 6)."
+            [ -z "$retirados" ] || falla "Cloudflare retiró rangos: $retirados. Quítalos del balanceador y de \`$manifiesto\` (docs/despliegue.md, paso 6)."
+          fi
 
           {
             echo "problemas<<EOF"
