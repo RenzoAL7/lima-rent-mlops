@@ -1,0 +1,25 @@
+# Las imágenes base van fijadas por digest: no cambian solas, así que alguien tiene que proponer
+# sus actualizaciones (parches de Debian, Python, Nginx y Postgres). Dependabot abre un PR y
+# images.yml construye y prueba las imágenes antes del merge.
+# Martes y no lunes: el lunes corre el pipeline semanal.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories: [/docker, /deploy/k3s/base]
+    schedule: {interval: weekly, day: tuesday, time: "09:00", timezone: America/Lima}
+    groups:
+      imagenes-base: {patterns: ["*"]}  # un solo PR: un solo despliegue
+    ignore:
+      # Las propias las fija scripts/promote.py.
+      - dependency-name: "*lima-rent-*"
+      # Cambiar de versión de Python obliga a revisar las dependencias y volver a entrenar: a mano.
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      # Otra versión mayor de Postgres no lee los datos de la anterior: hay que migrarlos.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: monthly, time: "09:00", timezone: America/Lima}
+    groups:
+      actions: {patterns: ["*"]}

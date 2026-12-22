@@ -12,6 +12,15 @@ on:
       - pyproject.toml
       - uv.lock
       - .github/workflows/images.yml
+  # En un PR que cambia las imágenes (por ejemplo, uno de Dependabot) solo se construyen y se
+  # prueban: no se publica ni se despliega nada.
+  pull_request:
+    paths:
+      - docker/**
+      - scripts/probar-imagen.sh
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/images.yml
   workflow_dispatch:
 
 permissions:
@@ -19,7 +28,7 @@ permissions:
 
 concurrency:
   group: images-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   publish:
@@ -47,6 +56,7 @@ jobs:
           cleanup: false  # el runner se descarta al terminar: limpiar solo suma segundos
       # Antes de construir: la caché de capas vive en GHCR.
       - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -62,12 +72,14 @@ jobs:
           # Caché en el mismo paquete público de GHCR (tag buildcache). La caché de GitHub
           # Actions se borra tras 7 días sin uso y entonces cada despliegue reconstruía todo.
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
+          # Un PR lee la caché (es pública) pero no la escribe.
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE) || '' }}
       - name: Probar
         # Raíz de solo lectura, sin capabilities y con el límite de memoria del manifiesto.
         run: scripts/probar-imagen.sh "${{ matrix.image }}" "check:${{ matrix.image }}"
       - name: Publicar
         id: image
+        if: github.event_name != 'pull_request'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -80,6 +92,7 @@ jobs:
           outputs: type=registry,rewrite-timestamp=true
           provenance: true
       - name: Registrar digest inmutable
+        if: github.event_name != 'pull_request'
         # Se fija el manifiesto arm64 y no el índice que devuelve el push: el índice incluye la
         # atestación de procedencia, que cambia en cada commit; el manifiesto solo cambia
         # cuando cambia la imagen.
@@ -96,6 +109,7 @@ jobs:
           printf '%s@%s\n' "$IMAGE" "${manifest:-$DIGEST}" | tee image.txt
           printf 'Imagen: `%s@%s`\n' "$IMAGE" "${manifest:-$DIGEST}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: digest-${{ matrix.image }}
           path: image.txt
