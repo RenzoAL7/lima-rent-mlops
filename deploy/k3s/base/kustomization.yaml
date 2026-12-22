@@ -11,6 +11,7 @@ resources:
   - postgres.yaml
   - mlflow.yaml
   - api.yaml
+  - predict-limite.yaml
   - dashboard.yaml
   - site.yaml
   - pipeline.yaml

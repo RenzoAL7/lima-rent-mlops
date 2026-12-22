@@ -42,6 +42,8 @@ Las `NetworkPolicy` permiten solo estos caminos:
 - El dashboard recibe tráfico solo de Traefik.
 - El sitio recibe tráfico solo de Traefik. No habla con la API: es el navegador el que pide `/api/sitio` y `/api/predict`.
 
+`/api/predict` tiene un límite por visitante de 30 peticiones por minuto, con ráfagas de 20 (`deploy/k3s/base/predict-limite.yaml`). Lo aplica Traefik, que responde 429 con `Retry-After` sin llegar a la API. Reconoce al visitante por la primera IP de `X-Forwarded-For`, de derecha a izquierda, que no sea de Cloudflare: así no sirve inventar esa cabecera ni entrar directo al balanceador. Los rangos salen de https://www.cloudflare.com/ips-v4 y hay que actualizarlos si Cloudflare agrega uno. Además, la ruta entera tiene un techo de 10 por segundo, con ráfagas de 40, porque con IPv6 un visitante puede cambiar de dirección en cada petición.
+
 Todos los pods corren sin root (usuario 1000; el Nginx del sitio, 101), con raíz de solo lectura y sin token de la API de Kubernetes.
 
 ## Pasos únicos (a mano)

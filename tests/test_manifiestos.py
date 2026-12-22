@@ -114,3 +114,31 @@ def test_la_revision_detecta_un_pod_sin_endurecer():
     assert "postgres: falta runAsNonRoot: true" in problemas
     assert "volumen datos de tipo hostPath" in problemas
     assert len(problemas) == 5
+
+
+ANOTACION = "traefik.ingress.kubernetes.io/router."
+
+
+def _ingress(objetos: list[dict], ruta: str) -> dict:
+    return next(o for o in objetos if o["kind"] == "Ingress"
+                and o["spec"]["rules"][0]["http"]["paths"][0]["path"] == ruta)
+
+
+def test_los_middlewares_de_cada_ingress_existen(objetos):
+    # Traefik descarta la ruta si el middleware no existe: /api/predict caería en la de /api, sin
+    # límite y sin ningún error a la vista.
+    existentes = {f"{o['metadata']['namespace']}-{o['metadata']['name']}@kubernetescrd"
+                  for o in objetos if o["kind"] == "Middleware"}
+    usados = {m.strip() for o in objetos if o["kind"] == "Ingress"
+              for m in o["metadata"]["annotations"].get(f"{ANOTACION}middlewares", "").split(",")
+              if m.strip()}
+    assert usados and usados <= existentes
+
+
+def test_predict_tiene_limite_y_gana_a_la_ruta_general(objetos):
+    predict, api = _ingress(objetos, "/api/predict"), _ingress(objetos, "/api")
+    prioridad = f"{ANOTACION}priority"
+    assert f"{ANOTACION}middlewares" in predict["metadata"]["annotations"]
+    assert (int(predict["metadata"]["annotations"][prioridad])
+            > int(api["metadata"]["annotations"][prioridad]))
+    assert predict["spec"]["rules"][0]["host"] == api["spec"]["rules"][0]["host"]
