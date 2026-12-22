@@ -136,29 +136,33 @@ section { padding: 34px 0; border-top: 1px solid var(--line); scroll-margin-top:
 .steps b::before { content: counter(paso) ". "; color: var(--muted); font: 500 14px var(--mono); }
 .steps span { display: block; margin-top: 4px; color: var(--muted); font-size: 15px; }
 /* Diagrama animado (flujo.js). El naranja marca el camino que solo se recorre si hay que reentrenar. */
-.flujo { margin: 20px 0 0; }
+.flujo { --caja: var(--bg); --caja-orquesta: var(--soft); --borde: var(--line); --riel: var(--track); --guion: var(--field-line); --detalle: var(--muted); margin: 20px 0 0; }
+/* En oscuro, los grises de la página dejan líneas y bordes en 1.4:1. Aquí llevan información: 3:1 o más. */
+:root[data-theme="oscuro"] .flujo { --caja: #1c2430; --caja-orquesta: #232d3b; --borde: #71819a; --riel: #596880; --guion: #8e9cb1; --detalle: var(--strong); }
 .flujo svg.horizontal, .flujo svg.vertical { display: block; width: 100%; height: auto; }
 .flujo svg.vertical { max-width: 420px; margin: 0 auto; }
 .flujo figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-top: 10px; color: var(--muted); font-size: 14px; }
 .flujo figcaption span { flex: 1 1 280px; max-width: 48em; }
 .flujo button { min-width: 92px; min-height: 44px; padding: 0 16px; border: 1px solid var(--field-line); border-radius: 2px; background: var(--field); color: var(--ink); font-size: 14px; font-weight: 600; }
 .flujo text { fill: var(--ink); font: 700 16px var(--sans); }
-.flujo .num { fill: var(--muted); font: 500 14px var(--mono); }
-.flujo .detalle, .flujo .flujo-etiqueta { fill: var(--muted); font: 400 12px var(--mono); }
-.flujo .flujo-nota-detalle { fill: var(--muted); font: 400 14px var(--sans); }
-.flujo-nodo .caja { fill: var(--bg); stroke: var(--line); }
-.flujo-nodo.orquesta .caja { fill: var(--soft); }
+.flujo .num { fill: var(--detalle); font: 500 14px var(--mono); }
+.flujo .detalle, .flujo .flujo-etiqueta { fill: var(--detalle); font: 400 12px var(--mono); }
+.flujo .flujo-nota-detalle { fill: var(--detalle); font: 400 14px var(--sans); }
+.flujo-nodo .caja { fill: var(--caja); stroke: var(--borde); }
+.flujo-nodo.orquesta .caja { fill: var(--caja-orquesta); }
 .flujo-nodo .tope { fill: var(--bar); }
 .flujo-nodo.cambio .tope { fill: var(--ref); }
-.flujo-icono { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.flujo-cluster { fill: none; stroke: var(--field-line); stroke-dasharray: 6 5; }
-.flujo-riel { fill: none; stroke: var(--track); stroke-width: 4; stroke-linejoin: round; }
-.flujo-orden { fill: none; stroke: var(--field-line); stroke-width: 1.5; stroke-dasharray: 4 5; }
+.flujo-icono { fill: none; stroke: var(--detalle); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.flujo-cluster { fill: none; stroke: var(--guion); stroke-dasharray: 6 5; }
+.flujo-riel { fill: none; stroke: var(--riel); stroke-width: 4; stroke-linejoin: round; }
+.flujo-orden { fill: none; stroke: var(--guion); stroke-width: 1.5; stroke-dasharray: 4 5; }
 .flujo-orden.activa { stroke: var(--bar); stroke-width: 2; }
 .flujo-halo { fill: none; stroke: var(--bar); stroke-width: 2; }
 .flujo-halo.cambio { stroke: var(--ref); }
 .punto { fill: var(--bar); }
 .punto.crudo { fill: var(--muted); }
+/* Un aro del color del fondo separa cada punto de la línea, que en oscuro es más clara. */
+:root[data-theme="oscuro"] .punto { stroke: var(--bg); stroke-width: 4; paint-order: stroke; }
 .punto.cambio { fill: var(--ref); }
 .plain { margin: 8px 0 0; padding-left: 20px; max-width: 48em; }
 .plain li { margin: 6px 0; }
