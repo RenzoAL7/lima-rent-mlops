@@ -2,9 +2,11 @@
 (pasó el 2026-12-21 con python:3.12-slim-bookworm). Dependabot propone las actualizaciones."""
 
 import re
+import tomllib
 from pathlib import Path
 
-DOCKERFILES = sorted((Path(__file__).resolve().parents[1] / "docker").glob("*.Dockerfile"))
+RAIZ = Path(__file__).resolve().parents[1]
+DOCKERFILES = sorted((RAIZ / "docker").glob("*.Dockerfile"))
 FROM = re.compile(r"^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", re.MULTILINE | re.IGNORECASE)
 
 
@@ -30,3 +32,9 @@ def test_una_misma_base_usa_un_solo_digest():
         nombre, _, digest = imagen.partition("@")
         digests.setdefault(nombre.rpartition(":")[0], set()).add(digest)
     assert {nombre: d for nombre, d in digests.items() if len(d) > 1} == {}
+
+
+def test_el_readme_no_entra_en_las_imagenes():
+    # En los metadatos del paquete, editar el README reiniciaba la API y el panel (2026-12-22).
+    assert "readme" not in tomllib.loads((RAIZ / "pyproject.toml").read_text("utf-8"))["project"]
+    assert "README.md" in (RAIZ / ".dockerignore").read_text("utf-8").splitlines()

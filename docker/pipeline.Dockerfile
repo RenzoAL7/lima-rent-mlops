@@ -21,7 +21,6 @@ RUN PYTHONHASHSEED=0 /opt/venv/bin/python -m compileall -q -f --invalidation-mod
     /opt/venv/lib
 
 FROM deps AS app
-COPY README.md ./
 COPY src ./src
 # uv_cache.json guarda la hora de instalación (solo le sirve a uv para saber si reinstalar):
 # sin él, el mismo código da la misma capa.

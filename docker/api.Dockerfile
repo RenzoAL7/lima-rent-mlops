@@ -25,7 +25,6 @@ RUN PYTHONHASHSEED=0 /opt/venv/bin/python -m compileall -q -f --invalidation-mod
 # Etapa 2: el código del proyecto, instalado aparte con la misma estructura que el entorno
 # (/opt/app/lib/..., /opt/app/bin) para copiarlo encima como una capa propia.
 FROM deps AS app
-COPY README.md ./
 COPY src ./src
 # uv_cache.json guarda la hora de instalación (solo le sirve a uv para saber si reinstalar):
 # sin él, el mismo código da la misma capa.
