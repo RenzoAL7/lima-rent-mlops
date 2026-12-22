@@ -34,7 +34,7 @@ async function getJSON(url, options) {
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = typeof body?.detail === "string" ? body.detail : `${url}: ${response.status}`;
-    throw new Error(detail);
+    throw Object.assign(new Error(detail), { status: response.status });
   }
   return body;
 }
@@ -247,7 +247,8 @@ async function setupPredictor() {
       history.replaceState(null, "", `?${query}#predictor`);
       renderResult(result, body);
     } catch (error) {
-      box.replaceChildren(h("p", { class: "error" }, t.errorEstimar(error.message)));
+      const text = error.status === 429 ? t.demasiadasConsultas : t.errorEstimar(error.message);
+      box.replaceChildren(h("p", { class: "error" }, text));
       box.hidden = false;
     } finally {
       button.disabled = false;

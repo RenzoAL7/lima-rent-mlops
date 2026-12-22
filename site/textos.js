@@ -73,6 +73,7 @@ const es = {
   enlace: "Enlace a esta estimación",
   version: (v) => ` · modelo versión ${v}`,
   noDisponible: "No disponible",
+  demasiadasConsultas: "El predictor recibió muchas consultas seguidas. Espera un minuto y vuelve a intentarlo.",
   predictorCaido: "El predictor no está disponible ahora mismo. Vuelve a intentarlo en unos minutos.",
   errorEstimar: (message) => `No se pudo estimar: ${message}`,
 };
@@ -144,6 +145,7 @@ const en = {
   enlace: "Link to this estimate",
   version: (v) => ` · model version ${v}`,
   noDisponible: "Not available",
+  demasiadasConsultas: "The predictor got too many requests in a row. Wait a minute and try again.",
   predictorCaido: "The predictor is not available right now. Please try again in a few minutes.",
   // La API explica sus errores en español: aquí no se muestran.
   errorEstimar: () => "The rent could not be estimated. Check the values or try again in a few minutes.",

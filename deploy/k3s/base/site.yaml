@@ -47,6 +47,8 @@ spec:
 ---
 # Dominio propio detrás de Cloudflare, igual que peru-spend-tracker: Cloudflare termina HTTPS,
 # el balanceador de OCI reenvía el puerto 80 y Traefik enruta por host.
+#   /api/predict -> API con límite de peticiones, Ingress lima-rent-predict (predict-limite.yaml),
+#                prioridad 40
 #   /api/*    -> API (FastAPI), Ingress lima-rent-api (api.yaml), prioridad 30
 #   /mlops/*  -> panel MLOps (Streamlit), Ingress lima-rent-mlops (dashboard.yaml), prioridad 30
 #   /*        -> sitio público (Nginx), Ingress lima-rent, prioridad 20

@@ -1,0 +1,83 @@
+# Límite de peticiones a /api/predict, por visitante. Es la única ruta pública que calcula algo en
+# cada llamada; el resto de /api sale de memoria o es una lectura chica.
+#
+# 30 por minuto con ráfagas de 20: sobra para una persona (o varias detrás de la misma IP de una
+# red móvil) y frena a un script. Al pasarse, Traefik responde 429 con Retry-After sin llegar a la
+# API. El panel /mlops no pasa por aquí: llama a la API por dentro del clúster.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: predict-limite
+spec:
+  rateLimit:
+    average: 30
+    period: 1m
+    burst: 20
+    sourceCriterion:
+      # Quién es el visitante. Cloudflare y el balanceador de OCI agregan, cada uno, la IP de
+      # quien les habló al final de X-Forwarded-For:
+      #   por Cloudflare:           visitante, Cloudflare
+      #   directo al balanceador:   visitante
+      # Traefik la lee de derecha a izquierda y toma la primera que no sea de Cloudflare. Lo que
+      # el visitante invente queda más a la izquierda y no cuenta. Con depth (contar posiciones)
+      # bastaría entrar directo al balanceador con un X-Forwarded-For falso para evadir el límite.
+      ipStrategy:
+        # https://www.cloudflare.com/ips-v4 (2026-12-21). Solo IPv4: el balanceador no tiene
+        # IPv6. Si Cloudflare suma un rango y falta aquí, sus visitantes comparten un límite.
+        excludedIPs:
+          - 173.245.48.0/20
+          - 103.21.244.0/22
+          - 103.22.200.0/22
+          - 103.31.4.0/22
+          - 141.101.64.0/18
+          - 108.162.192.0/18
+          - 190.93.240.0/20
+          - 188.114.96.0/20
+          - 197.234.240.0/22
+          - 198.41.128.0/17
+          - 162.158.0.0/15
+          - 104.16.0.0/13
+          - 104.24.0.0/14
+          - 172.64.0.0/13
+          - 131.0.72.0/22
+---
+# Techo de toda la ruta, sumando visitantes. Cubre lo que el límite por IP no ve: quien tiene IPv6
+# puede cambiar de dirección en cada petición (Traefik no agrupa por subred con excludedIPs). Al
+# llegar al techo, el predictor responde 429 a todos; el resto del sitio y la VM ni se enteran.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: predict-limite-total
+spec:
+  rateLimit:
+    average: 10
+    period: 1s
+    burst: 40
+    sourceCriterion:
+      requestHost: true  # un solo contador: la ruta tiene un único dominio
+---
+# Ruta propia, por encima de /api (prioridad 30, api.yaml): la anotación del middleware vale para
+# todas las rutas del objeto, y aquí solo debe limitar /api/predict. Mapa de rutas en site.yaml.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: lima-rent-predict
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.priority: "40"
+    # Primero el límite por visitante: lo que rechaza no gasta el techo total.
+    # <namespace>-<nombre>@kubernetescrd. Si el nombre no existe, Traefik descarta esta ruta y
+    # /api/predict sigue sin límite por la de /api: lo revisa tests/test_manifiestos.py.
+    traefik.ingress.kubernetes.io/router.middlewares: lima-rent-predict-limite@kubernetescrd,lima-rent-predict-limite-total@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: lima-rent.renzoaguilar.dev
+      http:
+        paths:
+          - path: /api/predict
+            pathType: Prefix
+            backend:
+              service:
+                name: lima-rent-api
+                port: {name: http}
