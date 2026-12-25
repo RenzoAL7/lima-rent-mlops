@@ -17,7 +17,7 @@ Todo corre en la capa gratuita de Oracle Cloud.
 
 ## Qué hace
 
-**El sitio público** (`/`) es una página estática que responde la pregunta de fondo: cuánto cuesta alquilar un depa en Lima. Muestra la mediana por número de dormitorios, tres hallazgos escritos a partir de los números de la semana, el precio por m² de cada distrito frente a la referencia del BCRP, el predictor y qué tan bien acierta el modelo. La pipeline publica cada lunes un resumen con solo agregados (`site/resumen.json`, servido en `/api/sitio`), así que el sitio nunca muestra avisos individuales. Está en español (`/`) y en inglés (`/en/`), cada página con su propia vista previa para redes.
+**El sitio público** (`/`) es una página estática que responde la pregunta de fondo: cuánto cuesta alquilar un depa en Lima. Muestra la mediana por número de dormitorios, tres hallazgos escritos a partir de los números de la semana, el precio por m² de cada distrito frente a la referencia del BCRP, el predictor y qué tan bien acierta el modelo. La pipeline publica cada lunes un resumen con solo agregados (`site/resumen.json`, servido en `/api/sitio`), así que el sitio nunca muestra avisos individuales. Está en español (`/`) y en inglés (`/en/`), cada página con su propia vista previa para redes, y un botón muestra los precios en soles o en dólares.
 
 **El panel MLOps** (`/mlops/`, Streamlit) es la vista técnica:
 

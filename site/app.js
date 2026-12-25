@@ -4,7 +4,7 @@
 // siguen siendo ciertos cuando los datos cambian. Las frases, en español e inglés, están en textos.js.
 
 import { setupFlow } from "./flujo.js";
-import { num, num1, pct, soles, solesM2, t } from "./textos.js";
+import { bcrpM2, cifraM2, moneda, pct, precio, precioM2, t, tipoCambio } from "./textos.js";
 
 const FIELDS = ["distrito", "area_m2", "dormitorios", "banos", "cocheras", "piso", "precio_publicado"];
 
@@ -69,6 +69,51 @@ function setupLanguage() {
   });
 }
 
+// ----- Moneda -----
+// La elección se recuerda en el navegador. En un enlace compartido manda la URL: sin `moneda`, el
+// precio del aviso está en soles.
+function wantedCurrency() {
+  const params = new URLSearchParams(location.search);
+  if (params.has("moneda")) return params.get("moneda") === "USD" ? "USD" : "PEN";
+  if (params.has("precio_publicado")) return "PEN";
+  try {
+    return localStorage.getItem("lr-moneda") === "USD" ? "USD" : "PEN";
+  } catch {
+    return "PEN";
+  }
+}
+
+// Avisa con el evento "moneda" para que la portada y el predictor vuelvan a escribir sus precios.
+function showCurrency() {
+  for (const button of document.querySelectorAll("[data-moneda]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.moneda === moneda.codigo));
+  }
+  $("precio-unidad").textContent = t.precioUnidad();
+  document.dispatchEvent(new Event("moneda"));
+}
+
+// Sin tipo de cambio no hay cómo convertir: los botones siguen ocultos y todo queda en soles.
+function setupCurrency(data) {
+  if (!data.tipo_cambio) return;
+  moneda.tipoCambio = data.tipo_cambio;
+  moneda.nota = tipoCambio(data);
+  moneda.codigo = wantedCurrency();
+  showCurrency();
+  for (const group of document.querySelectorAll(".moneda")) group.hidden = false;
+  for (const button of document.querySelectorAll("[data-moneda]")) {
+    button.addEventListener("click", () => {
+      if (button.dataset.moneda === moneda.codigo) return;
+      moneda.codigo = button.dataset.moneda;
+      try {
+        localStorage.setItem("lr-moneda", moneda.codigo);
+      } catch {
+        // Sin almacenamiento local el cambio dura hasta recargar.
+      }
+      showCurrency();
+    });
+  }
+}
+
 // ----- Portada -----
 // Con menos avisos nuevos que estos, la mediana de la semana depende de unos pocos departamentos.
 // Es el mismo mínimo que exige el pipeline para reentrenar (MIN_NEW_LISTINGS).
@@ -84,15 +129,15 @@ function weeklyChange(weeks) {
 
 function renderHero(data) {
   const market = data.mercado;
-  $("meta").textContent = t.meta(data);
+  $("meta").textContent = t.meta(data) + (moneda.codigo === "USD" ? ` · ${moneda.nota}` : "");
   const two = market.por_dormitorios.find((row) => row.dormitorios === 2);
   const title = $("titular");
   const range = t.rango(market);
   const [before, after] = two ? t.titular2 : t.titular;
-  title.replaceChildren(before, h("em", {}, soles(two ? two.mediana_pen : market.mediana_pen)), after);
+  title.replaceChildren(before, h("em", {}, precio(two ? two.mediana_pen : market.mediana_pen)), after);
   $("bajada").textContent = (two ? t.bajada2(two.n, range) : t.bajada(range)) + weeklyChange(data.semanas);
   $("por-dormitorios").replaceChildren(...market.por_dormitorios.map((row) =>
-    h("li", { class: "kpi" }, h("span", {}, t.dormitorios[row.dormitorios]), h("b", {}, soles(row.mediana_pen)),
+    h("li", { class: "kpi" }, h("span", {}, t.dormitorios[row.dormitorios]), h("b", {}, precio(row.mediana_pen)),
       h("small", {}, t.avisos(row.n)))));
   $("datos-extra").textContent = t.extra(market);
 }
@@ -112,15 +157,13 @@ function renderFindings(data) {
   const withRef = districts.filter((d) => d.bcrp_m2_pen);
   const gap = (d) => d.mediana_m2_pen / d.bcrp_m2_pen - 1;
   if (withRef.length >= 3) {
-    const close = withRef.filter((d) => Math.abs(gap(d)) <= 0.1);
+    // Siempre el promedio: contar cuántos distritos se parecen al BCRP cambiaba de mensaje de un
+    // trimestre a otro. Se compara en soles, así que no depende del botón de moneda.
     const best = [...withRef].sort((a, b) => Math.abs(gap(a)) - Math.abs(gap(b)))[0];
-    const example = t.bcrpEjemplo(best);
-    if (close.length * 2 >= withRef.length) {
-      cards.push([t.bcrpIgual(close.length, withRef.length), t.bcrpIgualDetalle(example)]);
-    } else {
-      const mean = withRef.reduce((sum, d) => sum + gap(d), 0) / withRef.length;
-      cards.push([t.bcrpDistinto(mean), t.bcrpDistintoDetalle(withRef.length, example)]);
-    }
+    const quarter = withRef.map((d) => d.bcrp_trimestre).sort().at(-1);
+    const mean = withRef.reduce((sum, d) => sum + gap(d), 0) / withRef.length;
+    cards.push([Math.abs(mean) < 0.01 ? t.bcrpIgual : t.bcrpDistinto(mean),
+      t.bcrpDetalle(withRef.length, quarter, t.bcrpEjemplo(best))]);
   } else {
     cards.push([t.enDolares(data.mercado.en_dolares), t.enDolaresDetalle]);
   }
@@ -131,7 +174,7 @@ function renderFindings(data) {
 function renderRanking(data) {
   const districts = data.distritos;
   if (!districts.length) return;
-  const max = Math.max(...districts.map((d) => Math.max(d.p75_m2_pen ?? 0, d.bcrp_m2_pen ?? 0))) * 1.04;
+  const max = Math.max(...districts.map((d) => Math.max(d.p75_m2_pen ?? 0, bcrpM2(d) ?? 0))) * 1.04;
   const x = (value) => (value / max) * 100;
   $("distritos-nota").textContent = t.distritosNota(data.min_avisos_distrito, data.mercado.concentracion);
   $("ranking").replaceChildren(...districts.map((d) => {
@@ -139,14 +182,14 @@ function renderRanking(data) {
       place(h("span", { class: "lane-range" }), x(d.p25_m2_pen), x(d.p75_m2_pen - d.p25_m2_pen)),
       place(h("span", { class: "lane-median" }), x(d.mediana_m2_pen)));
     if (d.bcrp_m2_pen) {
-      lane.append(place(h("span", { class: "lane-bcrp", title: `BCRP ${d.bcrp_trimestre}: ${solesM2(d.bcrp_m2_pen)}` }), x(d.bcrp_m2_pen)));
+      lane.append(place(h("span", { class: "lane-bcrp", title: `BCRP ${d.bcrp_trimestre}: ${precioM2(bcrpM2(d))}` }), x(bcrpM2(d))));
     }
     const notes = [t.avisos(d.n), t.mediana(d.mediana_pen)];
-    if (d.bcrp_m2_pen) notes.push(`BCRP ${solesM2(d.bcrp_m2_pen)}`);
+    if (d.bcrp_m2_pen) notes.push(`BCRP ${precioM2(bcrpM2(d))}`);
     return h("li", { class: "rank" },
       h("div", { class: "rank-name" }, d.distrito, h("small", {}, notes.join(" · "))),
       lane,
-      h("div", { class: "rank-value" }, solesM2(d.mediana_m2_pen), h("small", {}, `${solesM2(d.p25_m2_pen)}–${num1.format(d.p75_m2_pen)}`)));
+      h("div", { class: "rank-value" }, precioM2(d.mediana_m2_pen), h("small", {}, `${precioM2(d.p25_m2_pen)}–${cifraM2(d.p75_m2_pen)}`)));
   }));
   $("distritos").hidden = false;
 }
@@ -161,7 +204,7 @@ function renderModel(data) {
   const coverageOff = Math.abs(m.cobertura - 0.8) > 0.05;
   $("modelo-kpis").replaceChildren(
     h("li", { class: "kpi" }, h("span", {}, t.errorTipico[0]), h("b", {}, pct.format(m.mdape)), h("small", {}, t.errorTipico[1])),
-    h("li", { class: "kpi" }, h("span", {}, t.errorPromedio[0]), h("b", {}, soles(m.mae)), h("small", {}, t.errorPromedio[1])),
+    h("li", { class: "kpi" }, h("span", {}, t.errorPromedio[0]), h("b", {}, precio(m.mae)), h("small", {}, t.errorPromedio[1])),
     h("li", { class: `kpi${coverageOff ? " warn" : ""}` }, h("span", {}, t.cobertura), h("b", {}, pct.format(m.cobertura)),
       h("small", {}, coverageOff ? t.coberturaMal(m.cobertura) : t.coberturaBien)),
   );
@@ -191,12 +234,12 @@ function renderResult(result, body) {
     h("span", { class: "interval-track" }),
     place(h("span", { class: "interval-range" }), x(low), x(high) - x(low)),
     place(h("span", { class: "interval-median" }), x(result.estimado)),
-    place(h("span", { class: "interval-label" }, soles(low)), x(low)),
-    place(h("span", { class: "interval-label" }, soles(high)), x(high)));
+    place(h("span", { class: "interval-label" }, precio(low)), x(low)),
+    place(h("span", { class: "interval-label" }, precio(high)), x(high)));
   if (price) bar.append(place(h("span", { class: "interval-price", title: t.precioAviso(price) }), x(price)));
 
   const children = [
-    h("p", { class: "big" }, soles(result.estimado), h("small", {}, t.alMes)),
+    h("p", { class: "big" }, precio(result.estimado), h("small", {}, t.alMes)),
     h("p", { class: "sub" }, t.resultado(low, high, result.estimado / body.area_m2)),
     bar,
   ];
@@ -205,16 +248,49 @@ function renderResult(result, body) {
     const text = t.veredicto(price, diff)[result.veredicto];
     children.push(h("p", { class: `verdict ${result.veredicto === "en rango" ? "" : result.veredicto}` }, text[0], h("b", {}, text[1]), text[2]));
   }
+  if (moneda.codigo === "USD") children.push(h("p", { class: "sub" }, t.convertido()));
   children.push(h("p", { class: "share" }, h("a", { href: location.href }, t.enlace), t.version(result.version_modelo)));
   box.replaceChildren(...children);
   box.hidden = false;
 }
 
-async function setupPredictor() {
+// La URL guarda la consulta tal como se ve: se puede compartir o volver a ella.
+function saveQuery(body) {
+  const query = new URLSearchParams(Object.entries(body).map(([key, value]) => [key, String(value)]));
+  if (moneda.codigo === "USD") {
+    if (body.precio_publicado) query.set("precio_publicado", String(Math.round(body.precio_publicado / moneda.tipoCambio)));
+    query.set("moneda", "USD");
+  }
+  history.replaceState(null, "", `?${query}#predictor`);
+}
+
+async function setupPredictor(sitio) {
   const form = $("form");
   const select = $("distrito");
   const button = $("estimar");
   const box = $("resultado");
+  const priceInput = form.elements.precio_publicado;
+  // El precio se recuerda como se escribió: ir y volver entre monedas no lo va redondeando.
+  let typed = { value: null, currency: "PEN" };
+  let last = null;
+
+  const typedInSoles = () => (typed.currency === "USD" ? Math.round(typed.value * moneda.tipoCambio * 100) / 100 : typed.value);
+  function showPrice() {
+    if (!typed.value) return;
+    const value = typed.currency === moneda.codigo ? typed.value
+      : moneda.codigo === "USD" ? typed.value / moneda.tipoCambio : typedInSoles();
+    priceInput.value = String(Math.round(value));
+  }
+  priceInput.addEventListener("input", () => {
+    typed = { value: Number(priceInput.value) || null, currency: moneda.codigo };
+  });
+  document.addEventListener("moneda", () => {
+    showPrice();
+    if (!last) return;
+    saveQuery(last.body);
+    renderResult(last.result, last.body);
+  });
+
   let districts;
   try {
     districts = await getJSON("/api/districts");
@@ -230,12 +306,20 @@ async function setupPredictor() {
   const wanted = params.get("distrito");
   select.value = districts.includes(wanted) ? wanted : districts.includes("Miraflores") ? "Miraflores" : districts[0];
   for (const field of FIELDS.slice(1)) {
-    if (params.has(field)) form.elements[field].value = params.get(field);
+    if (params.has(field) && field !== "precio_publicado") form.elements[field].value = params.get(field);
+  }
+  // Un enlace en dólares necesita el tipo de cambio; si no llega, se ignora su precio.
+  if (wantedCurrency() === "USD") await sitio;
+  const linkCurrency = params.get("moneda") === "USD" ? "USD" : "PEN";
+  if (params.has("precio_publicado") && (linkCurrency === "PEN" || moneda.tipoCambio)) {
+    typed = { value: Number(params.get("precio_publicado")) || null, currency: linkCurrency };
+    showPrice();
   }
 
   async function estimate() {
     if (!form.reportValidity()) return;
     const body = readForm(form);
+    if (body.precio_publicado) body.precio_publicado = typedInSoles();
     button.disabled = true;
     try {
       const result = await getJSON("/api/predict", {
@@ -243,11 +327,11 @@ async function setupPredictor() {
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify(body),
       });
-      // La URL guarda la consulta: se puede compartir o volver a ella.
-      const query = new URLSearchParams(Object.entries(body).map(([key, value]) => [key, String(value)]));
-      history.replaceState(null, "", `?${query}#predictor`);
+      last = { result, body };
+      saveQuery(body);
       renderResult(result, body);
     } catch (error) {
+      last = null;
       const text = error.status === 429 ? t.demasiadasConsultas : t.errorEstimar(error.message);
       box.replaceChildren(h("p", { class: "error" }, text));
       box.hidden = false;
@@ -268,13 +352,18 @@ async function main() {
   setupTheme();
   setupLanguage();
   setupFlow();
-  setupPredictor();
+  const sitio = getJSON("/api/sitio").then((data) => {
+    setupCurrency(data);
+    return data;
+  });
+  setupPredictor(sitio.catch(() => null));
   try {
-    const data = await getJSON("/api/sitio");
-    renderHero(data);
-    renderFindings(data);
-    renderRanking(data);
-    renderModel(data);
+    const data = await sitio;
+    const render = () => {
+      for (const part of [renderHero, renderFindings, renderRanking, renderModel]) part(data);
+    };
+    render();
+    document.addEventListener("moneda", render);
     // Las secciones aparecen después de cargar: un enlace a #predictor quedaría corrido.
     if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
   } catch {

@@ -31,7 +31,9 @@ Reglas del scraper:
 `sources/bcrp.py` usa la API pública de series estadísticas.
 
 - **Tipo de cambio:** serie diaria. Se descarga de forma incremental desde 2020 y los feriados se cubren con el último valor (`merge_asof`).
-- **Alquiler por m²:** para los 12 distritos que publica el BCRP, se calcula como venta por m² ÷ PER ÷ 12. Es la referencia "oficial" que se compara en la página Drift con la mediana de los avisos.
+- **Alquiler por m²:** para los 12 distritos que publica el BCRP, se calcula como venta por m² ÷ PER ÷ 12. Es la referencia "oficial" que se compara en la página Drift y en el sitio con la mediana de los avisos.
+- **En soles:** la serie está en dólares. El sitio la pasa a soles con el tipo de cambio promedio de su trimestre (`publish.py`), no con el de hoy; así la referencia no se mueve con el dólar. Al ver el sitio en dólares se muestra la cifra original.
+- **No es la misma medida que la mediana de los avisos.** El BCRP toma precios pedidos en Urbania y estima el alquiler según la ubicación y las características de los departamentos en venta ([Nota de Estudios 87-2026](https://www.bcrp.gob.pe/docs/Publicaciones/Notas-Estudios/2026/nota-de-estudios-87-2026.pdf), notas 1 y 2 y cuadro 5). Además, un distrito puede variar bastante de un trimestre a otro, así que el sitio resume la diferencia promedio.
 
 **El BCRP bloquea las IP de los datacenters.** Desde la VM de OCI todo `bcrp.gob.pe` responde 403, aunque desde una conexión doméstica funciona. No se intenta saltar ese bloqueo:
 
@@ -74,7 +76,7 @@ mlflow-artifacts/                                    artefactos del servidor de 
 - Valores fuera de rango: área de 15 a 600 m², precio de S/ 300 a S/ 60 000, precio por m² de S/ 5 a S/ 250, y hasta 8 dormitorios y 8 baños.
 - Duplicados por `id`.
 
-Los precios en dólares se pasan a soles con el tipo de cambio del día de publicación. El esquema estricto de silver se valida con Pandera.
+Los precios en dólares se pasan a soles con el tipo de cambio del día en que se leyó el aviso. El modelo se entrena y responde en soles; el botón `S/ | US$` del sitio solo convierte lo que se muestra, con el último tipo de cambio del resumen. El esquema estricto de silver se valida con Pandera.
 
 ## Ground truth semanal
 

@@ -60,16 +60,36 @@ def _market(active: pd.DataFrame) -> dict:
     }
 
 
-def _bcrp_reference(storage: Storage, fx: float | None) -> dict[str, dict]:
-    """Último trimestre del alquiler por m² del BCRP, en soles, por distrito."""
+def _quarterly_fx(fx: pd.DataFrame) -> dict[str, float]:
+    """Tipo de cambio promedio de cada trimestre ('2026Q3' -> 3.386).
+
+    Con el respaldo de la SUNAT la serie solo trae el día de cada corrida: se rellenan los días
+    que faltan para que un tramo diario no pese más que uno semanal.
+    """
+    daily = fx.drop_duplicates("fecha", keep="last").set_index("fecha")["tc_venta"].sort_index()
+    daily = daily.resample("D").ffill()
+    return daily.groupby(daily.index.to_period("Q").astype(str)).mean().to_dict()
+
+
+def _bcrp_reference(storage: Storage, fx: pd.DataFrame) -> dict[str, dict]:
+    """Último trimestre del alquiler por m² del BCRP, por distrito.
+
+    El BCRP lo publica en dólares. Se pasa a soles con el tipo de cambio promedio de ese
+    trimestre: con el de hoy, la referencia se movería con el dólar aunque el dato sea el mismo.
+    """
     bcrp = storage.read_parquet_or_empty("silver/bcrp_alquiler_m2.parquet")
-    if bcrp.empty or not fx:
+    if bcrp.empty or fx.empty:
         return {}
+    rates, latest = _quarterly_fx(fx), float(fx["tc_venta"].iloc[-1])
     bcrp = bcrp.dropna(subset=["alquiler_mensual_usd_m2"]).sort_values("fecha")
     last = bcrp.groupby("distrito").tail(1)
     return {
-        row.distrito: {"bcrp_m2_pen": _round(row.alquiler_mensual_usd_m2 * fx, 1),
-                       "bcrp_trimestre": str(row.trimestre)}
+        row.distrito: {
+            "bcrp_m2_usd": _round(row.alquiler_mensual_usd_m2, 2),
+            "bcrp_m2_pen": _round(
+                row.alquiler_mensual_usd_m2 * rates.get(str(row.trimestre), latest), 1),
+            "bcrp_trimestre": str(row.trimestre),
+        }
         for row in last.itertuples()
     }
 
@@ -143,16 +163,19 @@ def build_site_data(storage: Storage, now: datetime | None = None) -> dict:
     last_seen = history["ultima_vez_visto"].max()
     active = history[history["ultima_vez_visto"] == last_seen]
     fx = storage.read_parquet_or_empty("silver/fx_usd_pen.parquet")
-    fx_last = float(fx["tc_venta"].dropna().iloc[-1]) if len(fx) else None
+    if len(fx):
+        fx = fx.dropna(subset=["tc_venta"]).sort_values("fecha")
     quality = storage.read_parquet_or_empty("monitoring/quality.parquet")
     q = quality.sort_values("semana").iloc[-1] if len(quality) else None
     return {
         "generado": (now or datetime.now(UTC)).isoformat(timespec="seconds"),
         "semana": week_label(last_seen),
         "fecha_datos": pd.Timestamp(last_seen).date().isoformat(),
-        "tipo_cambio": fx_last,
+        # El sitio lo usa para mostrar los precios en dólares.
+        "tipo_cambio": float(fx["tc_venta"].iloc[-1]) if len(fx) else None,
+        "tipo_cambio_fecha": fx["fecha"].iloc[-1].date().isoformat() if len(fx) else None,
         "mercado": _market(active),
-        "distritos": _districts(active, _bcrp_reference(storage, fx_last)),
+        "distritos": _districts(active, _bcrp_reference(storage, fx)),
         "min_avisos_distrito": MIN_LISTINGS,
         "semanas": _weeks(history),
         "modelo": _model(storage),

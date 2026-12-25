@@ -10,11 +10,23 @@ export const num1 = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, ma
 export const pct = new Intl.NumberFormat(LOCALE, { style: "percent", maximumFractionDigits: 0 });
 const fecha = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const lista = new Intl.ListFormat(EN ? "en" : "es", { style: "long", type: "conjunction" });
-export const soles = (v) => `S/\u00a0${num.format(v)}`;
-export const solesM2 = (v) => `S/\u00a0${num1.format(v)}`;
+
+// Todos los precios llegan en soles, porque así se entrena el modelo, y se quedan en soles dentro
+// de la página: el botón S/ | US$ solo cambia cómo se escriben.
+export const moneda = { codigo: "PEN", tipoCambio: null, nota: "" };
+const enDolares = () => moneda.codigo === "USD";
+export const simbolo = () => (enDolares() ? "US$" : "S/");
+const convertir = (v) => (enDolares() ? v / moneda.tipoCambio : v);
+export const cifraM2 = (v) => num1.format(convertir(v));
+export const precio = (v) => `${simbolo()}\u00a0${num.format(convertir(v))}`;
+export const precioM2 = (v) => `${simbolo()}\u00a0${cifraM2(v)}`;
+// El BCRP publica en dólares: al ver la página en dólares se muestra su cifra original. Los
+// resúmenes anteriores a este cambio no la traen, pero ahí los soles salían del dólar de hoy.
+export const bcrpM2 = (d) => (enDolares() && d.bcrp_m2_usd ? d.bcrp_m2_usd * moneda.tipoCambio : d.bcrp_m2_pen);
 
 const dia = (iso) => fecha.format(new Date(iso));
-const famosos = (districts) => lista.format(districts.map((d) => `${d.distrito}, ${solesM2(d.mediana_m2_pen)}`));
+export const tipoCambio = (data) => `US$ 1 = S/ ${data.tipo_cambio.toFixed(3)} (${dia(data.tipo_cambio_fecha ?? data.fecha_datos)})`;
+const famosos = (districts) => lista.format(districts.map((d) => `${d.distrito}, ${precioM2(d.mediana_m2_pen)}`));
 
 const es = {
   temaClaro: "Cambiar a tema claro",
@@ -26,31 +38,30 @@ const es = {
   meta: (data) => `Datos al ${dia(data.fecha_datos)} · ${num.format(data.mercado.avisos)} avisos activos · semana ${data.semana}`,
   titular2: ["Alquilar un depa de 2 dormitorios en Lima cuesta ", " al mes."],
   titular: ["Alquilar un depa en Lima cuesta ", " al mes."],
-  rango: (m) => `la mitad de los departamentos se ofrece entre ${soles(m.p25_pen)} y ${soles(m.p75_pen)}.`,
+  rango: (m) => `la mitad de los departamentos se ofrece entre ${precio(m.p25_pen)} y ${precio(m.p75_pen)}.`,
   bajada2: (n, range) => `Es la mediana de ${num.format(n)} avisos activos esta semana. Contando todos los tamaños, ${range}`,
   bajada: (range) => `Es la mediana de los avisos activos esta semana: ${range}`,
   semanaIgual: " El m² de los avisos nuevos se mantuvo frente a la semana anterior.",
   semanaCambio: (change) => ` El m² de los avisos nuevos ${change > 0 ? "subió" : "bajó"} ${pct.format(Math.abs(change))} frente a la semana anterior.`,
-  extra: (m) => `Mediana por m²: ${solesM2(m.mediana_m2_pen)} al mes. ` +
+  extra: (m) => `Mediana por m²: ${precioM2(m.mediana_m2_pen)} al mes. ` +
     `${pct.format(m.en_dolares)} de los avisos está en dólares (se pasan a soles con el tipo de cambio del día), ` +
     `${pct.format(m.con_cochera)} incluye cochera y ${pct.format(m.amoblados)} se alquila amoblado.`,
 
   masCaro: (top) => `El m² más caro para alquilar está en ${top.distrito}.`,
-  masCaroDetalle: (top, famous) => `${solesM2(top.mediana_m2_pen)} por m² al mes, mediana de ${num.format(top.n)} avisos.` +
+  masCaroDetalle: (top, famous) => `${precioM2(top.mediana_m2_pen)} por m² al mes, mediana de ${num.format(top.n)} avisos.` +
     (famous.length ? ` En ${famosos(famous)}.` : ""),
   veces: (top, bottom) => `En ${top.distrito} el m² cuesta ${num1.format(top.mediana_m2_pen / bottom.mediana_m2_pen)} veces lo que en ${bottom.distrito}.`,
-  vecesDetalle: (top, bottom, n, min) => `${solesM2(top.mediana_m2_pen)} frente a ${solesM2(bottom.mediana_m2_pen)} por m², entre los ${n} distritos con al menos ${min} avisos.`,
-  bcrpEjemplo: (d) => `En ${d.distrito}: ${solesM2(d.mediana_m2_pen)} en los avisos y ${solesM2(d.bcrp_m2_pen)} según el BCRP (${d.bcrp_trimestre}).`,
-  bcrpIgual: (close, total) => `En ${close} de ${total} distritos, los avisos piden casi lo mismo por m² que estima el BCRP.`,
-  bcrpIgualDetalle: (example) => `Diferencia de 10% o menos. ${example}`,
+  vecesDetalle: (top, bottom, n, min) => `${precioM2(top.mediana_m2_pen)} frente a ${precioM2(bottom.mediana_m2_pen)} por m², entre los ${n} distritos con al menos ${min} avisos.`,
+  bcrpEjemplo: (d) => `${d.distrito}, con ${precioM2(d.mediana_m2_pen)} en los avisos y ${precioM2(bcrpM2(d))} según el BCRP.`,
+  bcrpIgual: "Los avisos piden en promedio casi lo mismo por m² que la referencia del BCRP.",
   bcrpDistinto: (mean) => `Los avisos piden en promedio ${pct.format(Math.abs(mean))} ${mean > 0 ? "más" : "menos"} por m² que la referencia del BCRP.`,
-  bcrpDistintoDetalle: (total, example) => `En ${total} distritos con dato del BCRP. El más parecido: ${example}`,
+  bcrpDetalle: (total, trimestre, example) => `Promedio simple de ${total} distritos, en soles y con el dólar promedio de ${trimestre}. El más parecido es ${example}`,
   enDolares: (part) => `${pct.format(part)} de los avisos pide el alquiler en dólares.`,
   enDolaresDetalle: "Se pasan a soles con el tipo de cambio del día de la lectura.",
 
   distritosNota: (min, c) => `Alquiler mensual por m² de los avisos activos. Solo distritos con al menos ${min} avisos: ` +
     `${pct.format(c.parte)} de los avisos está en ${lista.format(c.distritos)}, y en el resto hay pocos datos.`,
-  mediana: (v) => `mediana ${soles(v)}`,
+  mediana: (v) => `mediana ${precio(v)}`,
 
   modeloNuevos: (live) => `los ${num.format(live.n)} avisos nuevos de la semana ${live.semana}, que el modelo no había visto`,
   modeloHoldout: (n) => `${num.format(n)} avisos que el modelo no vio al entrenar`,
@@ -62,13 +73,15 @@ const es = {
   coberturaMal: (c) => `lo esperado es 80%: el rango sale más ${c < 0.8 ? "angosto" : "ancho"} de la cuenta`,
   coberturaBien: "cerca del 80% esperado",
 
-  precioAviso: (price) => `Precio del aviso: ${soles(price)}`,
+  precioUnidad: () => `(opcional, ${simbolo()} al mes)`,
+  convertido: () => `Estimado en soles y convertido a dólares: ${moneda.nota}.`,
+  precioAviso: (price) => `Precio del aviso: ${precio(price)}`,
   alMes: " al mes",
-  resultado: (low, high, m2) => `El 80% de los avisos parecidos pide entre ${soles(low)} y ${soles(high)}. Equivale a ${solesM2(m2)} por m².`,
+  resultado: (low, high, m2) => `El 80% de los avisos parecidos pide entre ${precio(low)} y ${precio(high)}. Equivale a ${precioM2(m2)} por m².`,
   veredicto: (price, diff) => ({
-    caro: [`El aviso (${soles(price)}) está `, "caro", `: pide ${diff} más que la estimación y queda por encima del rango.`],
-    barato: [`El aviso (${soles(price)}) está `, "barato", `: pide ${diff} menos que la estimación y queda por debajo del rango.`],
-    "en rango": [`El aviso (${soles(price)}) está `, "en rango", ": dentro de lo que piden los avisos parecidos."],
+    caro: [`El aviso (${precio(price)}) está `, "caro", `: pide ${diff} más que la estimación y queda por encima del rango.`],
+    barato: [`El aviso (${precio(price)}) está `, "barato", `: pide ${diff} menos que la estimación y queda por debajo del rango.`],
+    "en rango": [`El aviso (${precio(price)}) está `, "en rango", ": dentro de lo que piden los avisos parecidos."],
   }),
   enlace: "Enlace a esta estimación",
   version: (v) => ` · modelo versión ${v}`,
@@ -118,31 +131,30 @@ const en = {
   meta: (data) => `Data as of ${dia(data.fecha_datos)} · ${num.format(data.mercado.avisos)} active listings · week ${data.semana}`,
   titular2: ["Renting a 2-bedroom apartment in Lima costs ", " a month."],
   titular: ["Renting an apartment in Lima costs ", " a month."],
-  rango: (m) => `half of the apartments are listed between ${soles(m.p25_pen)} and ${soles(m.p75_pen)}.`,
+  rango: (m) => `half of the apartments are listed between ${precio(m.p25_pen)} and ${precio(m.p75_pen)}.`,
   bajada2: (n, range) => `That is the median of ${num.format(n)} active listings this week. Across all sizes, ${range}`,
   bajada: (range) => `That is the median of this week's active listings: ${range}`,
   semanaIgual: " The price per m² of new listings held steady from the previous week.",
   semanaCambio: (change) => ` The price per m² of new listings ${change > 0 ? "rose" : "fell"} ${pct.format(Math.abs(change))} from the previous week.`,
-  extra: (m) => `Median per m²: ${solesM2(m.mediana_m2_pen)} a month. ` +
+  extra: (m) => `Median per m²: ${precioM2(m.mediana_m2_pen)} a month. ` +
     `${pct.format(m.en_dolares)} of listings are priced in US dollars (converted to soles at that day's exchange rate), ` +
     `${pct.format(m.con_cochera)} include parking and ${pct.format(m.amoblados)} come furnished.`,
 
   masCaro: (top) => `The most expensive m² to rent is in ${top.distrito}.`,
-  masCaroDetalle: (top, famous) => `${solesM2(top.mediana_m2_pen)} per m² a month, the median of ${num.format(top.n)} listings.` +
+  masCaroDetalle: (top, famous) => `${precioM2(top.mediana_m2_pen)} per m² a month, the median of ${num.format(top.n)} listings.` +
     (famous.length ? ` For comparison: ${famosos(famous)}.` : ""),
   veces: (top, bottom) => `A m² in ${top.distrito} costs ${num1.format(top.mediana_m2_pen / bottom.mediana_m2_pen)} times as much as in ${bottom.distrito}.`,
-  vecesDetalle: (top, bottom, n, min) => `${solesM2(top.mediana_m2_pen)} versus ${solesM2(bottom.mediana_m2_pen)} per m², among the ${n} districts with at least ${min} listings.`,
-  bcrpEjemplo: (d) => `In ${d.distrito}: ${solesM2(d.mediana_m2_pen)} in listings and ${solesM2(d.bcrp_m2_pen)} according to the BCRP (${d.bcrp_trimestre}).`,
-  bcrpIgual: (close, total) => `In ${close} of ${total} districts, listings ask almost the same per m² as Peru's central bank (BCRP) estimates.`,
-  bcrpIgualDetalle: (example) => `A difference of 10% or less. ${example}`,
+  vecesDetalle: (top, bottom, n, min) => `${precioM2(top.mediana_m2_pen)} versus ${precioM2(bottom.mediana_m2_pen)} per m², among the ${n} districts with at least ${min} listings.`,
+  bcrpEjemplo: (d) => `${d.distrito}, ${precioM2(d.mediana_m2_pen)} in listings and ${precioM2(bcrpM2(d))} according to the BCRP.`,
+  bcrpIgual: "On average, listings ask almost the same per m² as the reference from Peru's central bank (BCRP).",
   bcrpDistinto: (mean) => `Listings ask on average ${pct.format(Math.abs(mean))} ${mean > 0 ? "more" : "less"} per m² than the reference from Peru's central bank (BCRP).`,
-  bcrpDistintoDetalle: (total, example) => `Across ${total} districts with BCRP data. The closest match: ${example}`,
+  bcrpDetalle: (total, trimestre, example) => `Simple average of ${total} districts, in soles at the average exchange rate of ${trimestre}. The closest match: ${example}`,
   enDolares: (part) => `${pct.format(part)} of listings ask for rent in US dollars.`,
   enDolaresDetalle: "They are converted to soles at the exchange rate of the day they were read.",
 
   distritosNota: (min, c) => `Monthly rent per m² of active listings. Only districts with at least ${min} listings: ` +
     `${pct.format(c.parte)} of listings are in ${lista.format(c.distritos)}, and the rest have little data.`,
-  mediana: (v) => `median ${soles(v)}`,
+  mediana: (v) => `median ${precio(v)}`,
 
   modeloNuevos: (live) => `the ${num.format(live.n)} new listings of week ${live.semana}, which the model had never seen`,
   modeloHoldout: (n) => `${num.format(n)} listings the model did not see during training`,
@@ -154,13 +166,15 @@ const en = {
   coberturaMal: (c) => `80% is expected: the range is too ${c < 0.8 ? "narrow" : "wide"}`,
   coberturaBien: "close to the expected 80%",
 
-  precioAviso: (price) => `Listing price: ${soles(price)}`,
+  precioUnidad: () => `(optional, ${simbolo()} a month)`,
+  convertido: () => `Estimated in soles and converted to US dollars: ${moneda.nota}.`,
+  precioAviso: (price) => `Listing price: ${precio(price)}`,
   alMes: " a month",
-  resultado: (low, high, m2) => `80% of similar listings ask between ${soles(low)} and ${soles(high)}. That is ${solesM2(m2)} per m².`,
+  resultado: (low, high, m2) => `80% of similar listings ask between ${precio(low)} and ${precio(high)}. That is ${precioM2(m2)} per m².`,
   veredicto: (price, diff) => ({
-    caro: [`The listing (${soles(price)}) is `, "expensive", `: it asks ${diff} more than the estimate and sits above the range.`],
-    barato: [`The listing (${soles(price)}) is `, "cheap", `: it asks ${diff} less than the estimate and sits below the range.`],
-    "en rango": [`The listing (${soles(price)}) is `, "in range", ": in line with what similar listings ask."],
+    caro: [`The listing (${precio(price)}) is `, "expensive", `: it asks ${diff} more than the estimate and sits above the range.`],
+    barato: [`The listing (${precio(price)}) is `, "cheap", `: it asks ${diff} less than the estimate and sits below the range.`],
+    "en rango": [`The listing (${precio(price)}) is `, "in range", ": in line with what similar listings ask."],
   }),
   enlace: "Link to this estimate",
   version: (v) => ` · model version ${v}`,

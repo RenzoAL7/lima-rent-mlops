@@ -57,7 +57,13 @@
 
     <main id="contenido" tabindex="-1">
       <section class="hero" id="resumen" aria-live="polite">
-        <p class="meta mono" id="meta">Loading data…</p>
+        <div class="hero-top">
+          <p class="meta mono" id="meta">Loading data…</p>
+          <div class="moneda" role="group" aria-label="Currency" hidden>
+            <button type="button" data-moneda="PEN" aria-pressed="true">S/</button>
+            <button type="button" data-moneda="USD" aria-pressed="false">US$</button>
+          </div>
+        </div>
         <h1 id="titular">How much does it cost to rent in Lima?</h1>
         <p class="lead" id="bajada"></p>
         <ul class="kpis" id="por-dormitorios" aria-label="Median rent by number of bedrooms"></ul>
@@ -79,6 +85,10 @@
       <section id="predictor" aria-labelledby="predictor-titulo">
         <h2 id="predictor-titulo">How much should your apartment cost?</h2>
         <p class="sub">The model estimates the monthly rent and a range that covers 80% of similar listings. Enter a listing's price and it tells you whether it is expensive, cheap or in range.</p>
+        <div class="moneda" role="group" aria-label="Currency" hidden>
+          <button type="button" data-moneda="PEN" aria-pressed="true">S/</button>
+          <button type="button" data-moneda="USD" aria-pressed="false">US$</button>
+        </div>
         <form id="form" class="form" novalidate>
           <label class="field wide">District
             <select name="distrito" id="distrito" required><option value="">Loading…</option></select>
@@ -98,8 +108,8 @@
           <label class="field">Floor <small>(optional)</small>
             <input name="piso" type="number" inputmode="numeric" min="0" max="80" placeholder="—">
           </label>
-          <label class="field">Listing price <small>(optional, S/ a month)</small>
-            <input name="precio_publicado" type="number" inputmode="numeric" min="1" placeholder="—">
+          <label class="field">Listing price <small id="precio-unidad">(optional, S/ a month)</small>
+            <input name="precio_publicado" type="number" autocomplete="off" inputmode="numeric" min="1" placeholder="—">
           </label>
           <button type="submit" class="primary" id="estimar">Estimate</button>
         </form>
