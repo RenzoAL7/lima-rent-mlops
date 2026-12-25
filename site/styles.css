@@ -61,9 +61,17 @@ h3 { margin: 26px 0 0; font-size: 18px; font-weight: 650; }
 section { padding: 34px 0; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
 .hero { padding: 36px 0 30px; border-top: 0; }
 .meta { margin: 0; color: var(--muted); font-size: 13px; }
+.hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; min-height: 44px; }
 .lead { margin: 14px 0 0; max-width: 36em; font-size: 20px; }
 .sub { margin: 8px 0 0; color: var(--muted); font-size: 15px; max-width: 48em; }
 .eyebrow { margin: 0; color: var(--muted); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+
+/* Moneda: el mismo par de botones está en la portada y sobre el formulario del predictor. */
+.moneda { display: inline-flex; border: 1px solid var(--field-line); border-radius: 2px; }
+.moneda[hidden] { display: none; }
+.moneda button { min-width: 52px; height: 42px; padding: 0 12px; border: 0; background: var(--field); color: var(--ink); font-size: 14px; font-weight: 600; }
+.moneda button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+#predictor .moneda { margin-top: 18px; }
 
 /* Indicadores */
 .kpis { display: flex; flex-wrap: wrap; gap: 18px 32px; margin: 26px 0 0; padding: 0; list-style: none; }

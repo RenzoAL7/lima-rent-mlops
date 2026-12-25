@@ -64,3 +64,13 @@ def test_el_diagrama_numera_los_mismos_pasos_que_la_pagina():
         nodes = re.findall(r'^      \d: \["([^"]+)"', body, re.M)
         steps = re.search(r'<ol class="steps">(.*?)</ol>', read(lang), re.S)[1]
         assert nodes == re.findall(r"<li><b>([^<]+)</b>", steps) and len(nodes) == 6
+
+
+def test_el_boton_de_moneda_esta_en_la_portada_y_en_el_predictor():
+    # Empieza en soles y oculto: app.js lo muestra cuando llega el tipo de cambio.
+    for lang in PAGES:
+        html = read(lang)
+        buttons = re.findall(r'data-moneda="(\w+)" aria-pressed="(\w+)"', html)
+        assert buttons == [("PEN", "true"), ("USD", "false")] * 2
+        groups = re.findall(r'<div class="moneda" role="group" aria-label="\w+" hidden>', html)
+        assert len(groups) == 2
