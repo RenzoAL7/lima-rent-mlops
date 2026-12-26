@@ -364,8 +364,11 @@ async function main() {
     };
     render();
     document.addEventListener("moneda", render);
-    // Las secciones aparecen después de cargar: un enlace a #predictor quedaría corrido.
-    if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+    // Las secciones aparecen después de cargar: un enlace a #predictor quedaría corrido. Se va sin
+    // animación, porque el navegador la corta mientras la página termina de cargar o si cambia la URL.
+    if (location.hash) {
+      document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: "instant" });
+    }
   } catch {
     $("meta").textContent = t.sinDatos;
   }
